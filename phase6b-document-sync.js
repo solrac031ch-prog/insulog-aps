@@ -16,6 +16,7 @@
   const PROFESSIONAL_RUT_STORAGE_KEY = "insulog.professional.rut.daily.v1";
   const EXPECTED_DRIVE_HOST = /(^|\.)script\.google\.com$/i;
   const transientRetryQueue = [];
+  let retryFlushActive = false;
   let lastDriveFingerprint = "";
   let lastDriveRecordId = "";
   let operationalSyncState = Object.freeze({
@@ -49,113 +50,7 @@
   function currentWeightInput() {
     const inicio = document.getElementById("peso-paciente");
     const seguimiento = document.getElementById("peso-seguimiento");
-    if (safeNumber(seguimiento?.value) > 0) return seguimiento;
-    if (safeNumber(inicio?.value) > 0) return inicio;
-    const note = String(rawClinicalNote()).trim();
-    return /^INICIO\b/i.test(note) ? inicio : (seguimiento || inicio);
-  }
-
-  function professionalOverrideSnapshot() {
-    const am = Number(document.getElementById("best-final-am")?.value);
-    const pm = Number(document.getElementById("best-final-pm")?.value);
-    const reason = String(document.getElementById("best-modify-reason")?.value || "").trim();
-    const weightInput = currentWeightInput();
-    const weight = safeNumber(weightInput?.value);
-    const total = am + pm;
-    const dosePerKg = weight && weight > 0 ? total / weight : null;
-
-    const baseValid = Number.isInteger(am)
-      && Number.isInteger(pm)
-      && am >= 0
-      && pm >= 0
-      && am <= 150
-      && pm <= 150
-      && total > 0
-      && reason.length >= 5
-      && weight !== null
-      && weight > 0;
-
-    return { am, pm, reason, total, weight, weightInput, dosePerKg, baseValid };
-  }
-
-  function renderProfessionalOverrideWarning(dosePerKg) {
-    const formatted = Number(dosePerKg).toFixed(2).replace(".", ",");
-    const status = document.getElementById("best-review-status");
-    if (status) {
-      status.textContent = `✓ Plan modificado y documentado como decisión profesional. ⚠ La pauta final corresponde a ${formatted} UI/kg/día, sobre el umbral orientador de 0,5 UI/kg/día; se permite por criterio clínico documentado.`;
-      status.style.color = "var(--warning, #8a5a00)";
-    }
-
-    const summary = document.getElementById("best-final-decision-summary");
-    if (summary) {
-      let warning = document.getElementById("best-professional-overbasal-warning");
-      if (!warning) {
-        warning = document.createElement("div");
-        warning.id = "best-professional-overbasal-warning";
-        warning.setAttribute("role", "note");
-        warning.style.marginTop = "10px";
-        warning.style.fontWeight = "700";
-        warning.style.color = "var(--warning, #8a5a00)";
-        summary.appendChild(warning);
-      }
-      warning.textContent = `⚠ Supera 0,5 UI/kg/día (${formatted} UI/kg/día). Excepción registrada por decisión del profesional con justificación clínica.`;
-    }
-  }
-
-  function clearProfessionalOverrideWarning() {
-    document.getElementById("best-professional-overbasal-warning")?.remove();
-  }
-
-  function registerProfessionalOverbasalizationOverride() {
-    actions.decorate("best-review-modify-save", (next) => (context) => {
-      const override = professionalOverrideSnapshot();
-
-      if (!override.baseValid || override.dosePerKg === null || override.dosePerKg <= 0.5) {
-        const result = next(context);
-        if (result) clearProfessionalOverrideWarning();
-        return result;
-      }
-
-      // Clinical r2 mantiene 0,5 UI/kg/día como umbral de seguridad para la recomendación
-      // automática. Una pauta manual modificada por un profesional puede superar ese umbral
-      // si existe justificación clínica documentada. Las alertas de urgencia se conservan,
-      // pero no anulan una decisión profesional explícita.
-      const originalWeight = override.weightInput.value;
-      const validationWeight = (override.total / 0.5) + 0.01;
-      let result;
-
-      try {
-        override.weightInput.value = String(validationWeight);
-        result = next(context);
-      } finally {
-        override.weightInput.value = originalWeight;
-      }
-
-      if (!result) return result;
-
-      state.patch({ professionalDosePerKg: override.dosePerKg });
-      renderProfessionalOverrideWarning(override.dosePerKg);
-      return state.snapshot();
-    });
-  }
-
-  function removeTemporaryHistoryUI() {
-    ["best-history-save-card", "best-history-home-entry", "p8"].forEach((id) => {
-      document.getElementById(id)?.remove();
-    });
-  }
-
-  function disableTemporaryHistoryActions() {
-    const disabledActions = [
-      "best-history-save",
-      "best-history-open",
-      "best-history-delete",
-      "best-history-clear",
-      "best-history-home"
-    ];
-    disabledActions.forEach((name) => {
-      actions.register(name, () => undefined, { replace: true });
-    });
+    return clinicalFlowType() === "inicio" ? inicio : seguimiento;
   }
 
   function injectFollowupHbA1cField() {
@@ -178,12 +73,20 @@
     }
   }
 
+  // El override solo existe para pruebas locales. En producción, un enlace con
+  // ?driveEndpoint= podría desviar datos identificables a un script ajeno.
+  function endpointOverrideAllowed() {
+    return ["127.0.0.1", "localhost"].includes(window.location.hostname);
+  }
+
   function configuredDriveEndpoint() {
+    if (!endpointOverrideAllowed()) return PRODUCTION_DRIVE_ENDPOINT;
     const globalEndpoint = String(window.INSULOG_DRIVE_ENDPOINT || "").trim();
     if (validDriveEndpoint(globalEndpoint)) return globalEndpoint;
     const stored = String(localStorage.getItem(DRIVE_ENDPOINT_STORAGE_KEY) || "").trim();
     if (validDriveEndpoint(stored)) return stored;
-    return validDriveEndpoint(PRODUCTION_DRIVE_ENDPOINT) ? PRODUCTION_DRIVE_ENDPOINT : "";
+    // Sin destino de prueba no se envía nada: desarrollo y CI no deben escribir en la planilla real.
+    return "";
   }
 
   function localDateKey(date = new Date()) {
@@ -643,27 +546,19 @@
     return storedDailyProfessionalRut() || showProfessionalRutGate();
   }
 
-  function renderDriveStatus() {
-    const node = document.getElementById("drive-sync-status");
-    if (!node) return;
-    const configured = Boolean(configuredDriveEndpoint());
-    node.className = configured
-      ? "alert alert-success compact-warning no-print"
-      : "alert alert-warning compact-warning no-print";
-    node.textContent = configured
-      ? "✓ Drive configurado en este dispositivo."
-      : "⚠ Drive no configurado en este dispositivo. El documento puede generarse, pero el control no se guardará en la base longitudinal.";
-  }
-
   function configureDriveEndpoint(endpoint) {
     const value = String(endpoint || "").trim();
+    if (!endpointOverrideAllowed()) throw new Error("El destino de los registros no se puede cambiar en producción.");
     if (!validDriveEndpoint(value)) throw new Error("URL de Apps Script no válida. Debe terminar en /exec.");
     localStorage.setItem(DRIVE_ENDPOINT_STORAGE_KEY, value);
-    renderDriveStatus();
     return value;
   }
 
   function configureDriveEndpointFromQuery() {
+    if (!endpointOverrideAllowed()) {
+      localStorage.removeItem(DRIVE_ENDPOINT_STORAGE_KEY);
+      return;
+    }
     const url = new URL(window.location.href);
     const endpoint = url.searchParams.get(DRIVE_ENDPOINT_PARAM);
     if (!endpoint) return;
@@ -678,7 +573,7 @@
 
   function patientBirthDate() {
     const value = String(document.getElementById("fecha-nacimiento-paciente")?.value || "").trim();
-    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= "1900-01-01" && value <= localDateKey() ? value : "";
   }
 
   function concomitantMedicationSnapshot(tipo, data) {
@@ -753,8 +648,8 @@
     const birthDate = patientBirthDate();
     if (!patientName || !birthDate) return null;
 
-    const fastingValues = numericInputValues("#tabla-seguimiento .ay");
-    const preLunchValues = numericInputValues("#tabla-seguimiento .pre");
+    const fastingValues = tipo === "inicio" ? [] : numericInputValues("#tabla-seguimiento .ay");
+    const preLunchValues = tipo === "inicio" ? [] : numericInputValues("#tabla-seguimiento .pre");
     const minFasting = minimum(fastingValues);
     const minPreLunch = minimum(preLunchValues);
     const observedMinimums = [minFasting, minPreLunch].filter((value) => value !== null);
@@ -823,7 +718,6 @@
       initiationFactorModified ? "factor-modified" : "",
       medication.text
     ].join("|");
-
 
     return {
       bridgeVersion: DRIVE_BRIDGE_VERSION,
@@ -925,15 +819,10 @@
     return { configured: true, sent: true };
   }
 
-  function shortRecordId(recordId) {
-    const value = String(recordId || "").trim();
-    return value.length > 12 ? value.slice(-12) : value;
-  }
-
   function resetOperationalStateLater() {
     window.clearTimeout(resetOperationalStateLater.timer);
     resetOperationalStateLater.timer = window.setTimeout(() => {
-      setOperationalSyncState("ready", "");
+      if (!transientRetryQueue.length) setOperationalSyncState("ready", "");
     }, 2800);
   }
 
@@ -949,11 +838,6 @@
       }
       setOperationalSyncState("sent", "Enviado, sin confirmación");
       showOperationalToast("Registro enviado. Insulog no puede confirmar que se guardó: verifíquelo en la planilla.", "success");
-      window.setTimeout(() => {
-        if (operationalSyncState.kind === "sent" && transientRetryQueue.length === 0) {
-          setOperationalSyncState("ready");
-        }
-      }, 3600);
       resetOperationalStateLater();
     } catch (error) {
       transientRetryQueue.push(record);
@@ -969,19 +853,22 @@
       return;
     }
 
-    const pending = transientRetryQueue.splice(0, transientRetryQueue.length);
+    if (retryFlushActive) return;
+    retryFlushActive = true;
     let resentAny = false;
-    for (const record of pending) {
+    // Cada registro sale de la cola solo después de enviarse: un fallo no descarta los siguientes.
+    while (transientRetryQueue.length) {
       try {
-        await postDriveRecord(record);
+        await postDriveRecord(transientRetryQueue[0]);
+        transientRetryQueue.shift();
         resentAny = true;
       } catch (error) {
-        transientRetryQueue.push(record);
         setOperationalSyncState("error", "Envío pendiente");
         console.error("Insulog: reintento de Drive fallido.", error);
         break;
       }
     }
+    retryFlushActive = false;
 
     if (!transientRetryQueue.length && resentAny) {
       setOperationalSyncState("sent", "Enviado, sin confirmación");
@@ -1007,9 +894,17 @@
         return undefined;
       }
 
+      const patientNameInput = document.getElementById("nombre-paciente");
+      const patientName = String(patientNameInput?.value || "").replace(/\s+/g, " ").trim();
+      if (patientName && (patientName.length < 3 || patientName.length > 160)) {
+        alert("Ingrese el nombre completo del paciente (entre 3 y 160 caracteres).");
+        patientNameInput?.focus();
+        return undefined;
+      }
+
       const birthDateInput = document.getElementById("fecha-nacimiento-paciente");
       if (!patientBirthDate()) {
-        alert("Ingrese la fecha de nacimiento del paciente para identificar correctamente el seguimiento longitudinal.");
+        alert("Ingrese una fecha de nacimiento válida del paciente para identificar correctamente el seguimiento longitudinal.");
         birthDateInput?.focus();
         return undefined;
       }
@@ -1034,17 +929,12 @@
   function init() {
     ensureProfessionalRutStyles();
     configureDriveEndpointFromQuery();
-    renderDriveStatus();
     actions.register("professional-rut-change", () => clearProfessionalRutAndPrompt("cambiar de profesional"), { replace: true });
     actions.register("professional-rut-logout", () => clearProfessionalRutAndPrompt("cerrar la sesión profesional"), { replace: true });
     requestDailyProfessionalRut();
     renderProfessionalIdentity();
     injectFollowupHbA1cField();
-    registerProfessionalOverbasalizationOverride();
     registerDocumentSync();
-    disableTemporaryHistoryActions();
-    removeTemporaryHistoryUI();
-    requestAnimationFrame(removeTemporaryHistoryUI);
     window.addEventListener("online", () => {
       renderProfessionalIdentity();
       void flushTransientRetryQueue();

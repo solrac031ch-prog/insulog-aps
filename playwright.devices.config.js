@@ -14,6 +14,10 @@ function professionalStorageState() {
       localStorage: [{
         name: "insulog.professional.rut.daily.v1",
         value: JSON.stringify({ date, rut: "12.345.678-5" })
+      }, {
+        // Destino ficticio: ninguna prueba debe escribir en la planilla real.
+        name: "insulog.drive.bridge.endpoint.v1",
+        value: "https://script.google.com/macros/s/TEST-ENDPOINT-123456/exec"
       }]
     }]
   };

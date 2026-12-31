@@ -94,7 +94,7 @@ npm run verify
 
 `release:write` calcula el fingerprint desde el contenido y sincroniza `index.html`, `pdf-preview.html` y `sw.js`. **No editar manualmente los `?v=` ni el nombre del cache.**
 
-El service worker no usa `skipWaiting()` ni `clients.claim()`: una atención ya abierta conserva un release coherente hasta que el worker anterior deja de controlar clientes.
+El service worker usa `skipWaiting()` solo después de completar el precache y no usa `clients.claim()`. Si hay una atención abierta, la app se recarga con el release nuevo recién al volver a la pantalla de inicio.
 
 El release técnico vigente se obtiene del fingerprint canónico del app shell y se actualiza en cada cambio de `SHELL_FILES`.
 

@@ -42,6 +42,9 @@ pharmacy_js = text("farmacia-popular.js")
 pharmacy_css = text("farmacia-popular.css")
 sw = text("sw.js")
 
+clinical_version = re.search(r'CLINICAL_ENGINE_VERSION = "([^"]+)"', clinical_engine).group(1)
+require(html, [f'<meta name="insulog-clinical-version" content="{clinical_version}">'], "Clinical version metadata")
+
 # HTML shell: declarative actions only, no inline JavaScript.
 required_ids = [
     "p0", "p1", "p2", "p3", "p35", "p4", "p41", "p5", "p6", "p7",
@@ -244,7 +247,7 @@ require(
         'actions.decorate("define-initial-scheme"', 'actions.decorate("calculate-initial"',
         'actions.decorate("prepare-followup"', 'actions.decorate("calculate-followup"',
         'actions.decorate("generate-high-dose-note"', "actions.invoke(\"calculate-followup\")",
-        "sobreinsulinización", "HIPOGLICEMIA NIVEL 3", "Promedio capilar global del registro",
+        "HIPOGLICEMIA NIVEL 3", "Promedio capilar global del registro",
         "evaluarHipoglicemiaADA", "firmaRegistroGlicemias", "mostrarRevisionHipoglicemia",
         "resolverRevisionHipoglicemia", "insertarPaginaTratamientoInicio", 'page.id = "p25"',
         "enriquecerTratamientoSeguimiento", "NOTA_EFICACIA", "activarSelectoresDosis",
@@ -368,7 +371,7 @@ require(
         "function setupActionDelegation", 'closest("[data-action]")', "actions.invoke(action, { element, event })",
         "document.addEventListener(\"input\", app.inputs.handle)", "function registerServiceWorker",
         'updateViaCache: "none"', "registration.update()", "injectClinicalR2Controls",
-        "meta-hba1c-seguimiento", "edad-inicio", "imc-inicio", "vfg-inicio",
+        "sobreinsulinización", "≥0,5 UI/kg/día", "meta-hba1c-seguimiento", "edad-inicio", "imc-inicio", "vfg-inicio",
         "runtime.navigation.go(0)", "window.InsulogShell", "DOMContentLoaded",
     ],
     "Application shell boundary",

@@ -110,4 +110,14 @@ assert.ok(
   "researchEligible: false"
 ].forEach((token) => assert.ok(sync.includes(token), `Falta payload de validación: ${token}`));
 
+// Ningún texto recibido por el bridge puede quedar como fórmula en la planilla.
+const sandbox = {};
+require("node:vm").runInNewContext(`${bridge}\nthis.safeCell = safeCell_; this.appendSafeRow = appendSafeRow_;`, sandbox);
+['=IMPORTXML("https://x")', "+1", "-1", "@SUM(A1)", " =1"].forEach((value) => assert.equal(sandbox.safeCell(value), `'${value}`));
+["Paciente", "AM 10 UI", 12, "", null].forEach((value) => assert.equal(sandbox.safeCell(value), value));
+let appended;
+sandbox.appendSafeRow({ appendRow: (row) => { appended = row; } }, ["=A1", 5]);
+assert.deepEqual([...appended], ["'=A1", 5]);
+assert.equal((bridge.match(/\.appendRow\(/g) || []).length, 1, "Toda fila debe pasar por appendSafeRow_");
+
 console.log("Drive validation schema contract checks passed");

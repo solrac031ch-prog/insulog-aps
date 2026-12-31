@@ -39,7 +39,42 @@
       ${safeReason ? `<details class="initiation-summary-details"><summary>Ver criterio</summary><p>${safeReason}</p></details>` : ""}`;
   }
 
+  // Rangos declarados en el formulario y exigidos por el bridge. Un dato mal digitado
+  // (p. ej. IMC 314 en vez de 31,4) no debe llegar al motor clínico.
+  const INITIATION_RANGES = Object.freeze([
+    { id: "hba1c-inicio", min: 4, max: 20, message: "La HbA1c debe estar entre 4 y 20%." },
+    { id: "edad-inicio", min: 18, max: 120, message: "La edad debe estar entre 18 y 120 años." },
+    { id: "imc-inicio", min: 10, max: 80, message: "El IMC debe estar entre 10 y 80 kg/m²." },
+    { id: "vfg-inicio", min: 1, max: 150, message: "La VFG debe estar entre 1 y 150 mL/min/1,73 m²." }
+  ]);
+
+  // Evita que un seguimiento abandonado contamine la nota o el registro de un inicio.
+  const CLEAN_INITIATION_STATE = Object.freeze({
+    am: 0, pm: 0, dosisKg: null, amActual: null, pmActual: null, currentDosePerKg: null,
+    promAy: null, promPre: null, minAy: null, minPre: null, promedioGlobal: null,
+    doseSafetyLevel: "", doseSafetyWarning: "", automaticEscalationBlocked: false, blocksAutomaticEscalation: false,
+    acciones: "", explicacion: ""
+  });
+
+  function firstInvalidInitiationField() {
+    return INITIATION_RANGES.find(({ id, min, max }) => {
+      const input = byId(id);
+      if (!input) return false;
+      if (input.validity?.badInput) return true;
+      if (!input.value.trim()) return false;
+      const value = Number(input.value);
+      return !Number.isFinite(value) || value < min || value > max;
+    });
+  }
+
   function definirEsquemaInicio() {
+    const invalidField = firstInvalidInitiationField();
+    if (invalidField) {
+      alert(`${invalidField.message} Corrija el dato o déjelo vacío.`);
+      byId(invalidField.id)?.focus();
+      return undefined;
+    }
+
     const hba1c = parseFloat(byId("hba1c-inicio")?.value);
     const ayunas = parseFloat(byId("glicemia-ayunas-inicio")?.value);
     const casual = parseFloat(byId("glicemia-casual-inicio")?.value);
@@ -66,6 +101,7 @@
     });
 
     state.patch({
+      ...CLEAN_INITIATION_STATE,
       edadInicio: Number.isFinite(age) ? age : null,
       imcInicio: Number.isFinite(bmi) ? bmi : null,
       vfgInicio: Number.isFinite(egfr) ? egfr : null,

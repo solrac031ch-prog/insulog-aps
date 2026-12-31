@@ -43,7 +43,7 @@ La vinculación longitudinal usa **nombre normalizado + fecha de nacimiento**. D
 
 La aplicación incorpora el endpoint de producción del puente de Drive. Por lo tanto, **no es necesario configurar cada computador**: al abrir la versión publicada de Insulog, los controles pueden enviarse a la base central automáticamente.
 
-El parámetro `?driveEndpoint=` y la clave local del endpoint se conservan únicamente como mecanismos de override técnico para pruebas o recuperación.
+El parámetro `?driveEndpoint=` y la clave local del endpoint funcionan únicamente en `localhost`/`127.0.0.1`, para pruebas; allí, si no se configura un destino, no se envía ningún registro. En producción se ignoran y se elimina cualquier valor guardado, porque un enlace manipulado podría desviar datos de pacientes a otro script.
 
 ### Identificación diaria del profesional
 

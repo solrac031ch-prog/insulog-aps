@@ -3,16 +3,13 @@
 (() => {
   const runtime = window.InsulogRuntime;
   const app = window.InsulogApp;
-  const clinicalCopy = window.InsulogClinicalCopy;
 
   if (!runtime) throw new Error("InsulogRuntime debe cargarse antes de app-shell.js");
   if (!app) throw new Error("InsulogApp debe cargarse antes de app-shell.js");
 
   const { all, byId } = runtime.dom;
   const actions = runtime.actions;
-  const BEST_HISTORY_LIMIT = 100;
   let pwaUpdatePendingRelease = "";
-  let bestSessionHistory = [];
   let bestReviewStatus = "";
   let bestReviewSignature = "";
 
@@ -104,11 +101,6 @@
     if (lead) lead.textContent = "La Vía Clínica DM2 2026 establece 0,5 UI/kg/día como dosis máxima de insulina basal. Revise técnica, adherencia, patrón glicémico y necesidad de intensificación o derivación.";
   }
 
-  function escapeHTML(value) {
-    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-    return String(value ?? "").replace(/[&<>"']/g, (character) => map[character]);
-  }
-
   function injectBestOfStyles() {
     if (byId("best-of-insulog-styles")) return;
     const style = document.createElement("style");
@@ -116,71 +108,18 @@
     style.textContent = `
       .best-card { max-width: 760px; }
       .best-card summary { color: var(--text-strong); cursor: pointer; font-weight: 850; }
-      .best-trace-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; margin-top: 14px; }
-      .best-trace-item { padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface-soft); }
-      .best-trace-label { margin: 0 0 4px; color: var(--muted); font-size: .76rem; font-weight: 800; text-transform: uppercase; letter-spacing: .035em; }
-      .best-trace-value { margin: 0; color: var(--text-strong); font-size: .92rem; line-height: 1.45; }
       .best-review-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
-      .best-review-status, .best-history-status { min-height: 1.35rem; margin-top: 10px; text-align: center; font-size: .86rem; font-weight: 750; }
-      .best-history-entry { margin: 12px 0; padding: 16px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--surface); }
-      .best-history-entry p { margin: 5px 0; }
-      .best-history-meta { color: var(--muted); font-size: .82rem; }
-      .best-history-trend { max-width: 760px; margin: 18px auto; padding: 16px 18px; border: 1px solid #bdd8f8; border-radius: var(--radius); background: #f5f9ff; text-align: left; }
-      .best-history-trend strong { color: var(--primary-strong); }
-      .best-history-controls { max-width: 760px; margin: 0 auto 14px; }
-      .best-history-controls .field { max-width: 430px; margin: 0 auto; }
-      .best-history-group-title { margin: 24px auto 10px; color: var(--text-strong); font-size: 1.08rem; font-weight: 850; text-align: left; max-width: 760px; }
-      .best-muted { color: var(--muted); }
+      .best-review-status { min-height: 1.35rem; margin-top: 10px; text-align: center; font-size: .86rem; font-weight: 750; }
       @media (max-width: 620px) {
-        .best-trace-grid, .best-review-actions { grid-template-columns: 1fr; }
+        .best-review-actions { grid-template-columns: 1fr; }
         .best-card { padding: 17px; }
       }
     `;
     document.head.appendChild(style);
   }
 
-  function readBestHistory() {
-    return bestSessionHistory.slice();
-  }
-
-  function writeBestHistory(entries) {
-    bestSessionHistory = entries.slice(0, BEST_HISTORY_LIMIT);
-    return readBestHistory();
-  }
-
-  function numericValues(selector) {
-    return all(selector).map((input) => Number.parseInt(input.value, 10)).filter(Number.isFinite);
-  }
-
-  function safeNumber(value) {
-    if (value === null || value === undefined || String(value).trim() === "") return null;
-    const number = Number(value);
-    return Number.isFinite(number) ? number : null;
-  }
-
-  function doseText(am, pm) {
-    const parts = [];
-    const amValue = safeNumber(am);
-    const pmValue = safeNumber(pm);
-    if (amValue !== null) parts.push(`AM ${Math.round(amValue)} UI`);
-    if (pmValue !== null) parts.push(`PM ${Math.round(pmValue)} UI`);
-    return parts.length ? parts.join(" · ") : "No registrada";
-  }
-
-  function totalDose(am, pm) {
-    const first = safeNumber(am) ?? 0;
-    const second = safeNumber(pm) ?? 0;
-    return first + second;
-  }
-
   function noteSignature() {
     return byId("nota-clinica")?.dataset.rawText || byId("nota-clinica")?.innerText || "";
-  }
-
-  function currentCaseType(note) {
-    if (/HIPOGLICEMIA NIVEL 3|CRISIS HIPERGLICÉMICA|CETOSIS/i.test(note)) return "urgencia";
-    if (/^INICIO\b/i.test(note.trim())) return "inicio";
-    return "seguimiento";
   }
 
   function refreshReviewForNote() {
@@ -209,59 +148,6 @@
     if (bestReviewStatus === "reevaluar") setBestStatus("best-review-status", "Recomendación marcada para reevaluación clínica.", false);
   }
 
-  function currentTrace() {
-    const data = runtime.state.snapshot();
-    const note = noteSignature();
-    const type = currentCaseType(note);
-    const fasting = numericValues("#tabla-seguimiento .ay");
-    const preLunch = numericValues("#tabla-seguimiento .pre");
-    const regimen = byId("tipo-esquema")?.value || data.esquemaInicio || "";
-    const explanation = type === "inicio"
-      ? (data.motivoEsquemaInicio || data.criteria || "Inicio definido por Clinical r2.")
-      : (data.explicacion || "Resultado generado por Clinical r2 con los datos registrados.");
-    const dosePerKg = safeNumber(data.dosisKg);
-    const safety = [];
-    if (/HIPOGLICEMIA/i.test(note)) safety.push("Se activó la ruta de seguridad por hipoglicemia.");
-    if (dosePerKg !== null && dosePerKg >= 0.5) safety.push("Se alcanzó o revisó el umbral basal de 0,5 UI/kg/día.");
-    if (/CRISIS HIPERGLICÉMICA|CETOSIS/i.test(note)) safety.push("Se activó una alerta de posible crisis hiperglicémica/cetosis.");
-    if (!safety.length) safety.push("En este resultado no se activó una puerta automática de hipoglicemia, crisis o sobrebasalización.");
-
-    const suggestedFactor = safeNumber(data.factorInicioSugerido);
-    const appliedFactor = safeNumber(data.factorInicioAplicado);
-    const factorText = (value) => value === null ? "N/A" : value.toFixed(1).replace(".", ",");
-    const initialChoiceChanged = Boolean(data.esquemaInicioModificadoPorProfesional || data.factorInicioModificadoPorProfesional);
-    const dataUsed = type === "inicio"
-      ? `Criterios: ${data.criteria || "registrados en el flujo"}. Sensibilidad: ${data.sensibilidadInsulina || "no consignada"}. Sugerencia Insulog: ${data.textoEsquemaInicioSugerido || data.esquemaInicioSugerido || "N/A"}, factor ${factorText(suggestedFactor)} UI/kg. Selección para cálculo: ${data.textoEsquemaInicio || data.esquemaInicio || "N/A"}, factor ${factorText(appliedFactor)} UI/kg${initialChoiceChanged ? " (modificada por el profesional)" : ""}.`
-      : `Ayunas: ${fasting.length} registro(s); pre-almuerzo: ${preLunch.length} registro(s). Menor ayunas: ${data.minAy ?? "N/A"} mg/dL; menor pre-almuerzo: ${data.minPre ?? "N/A"} mg/dL.`;
-
-    return {
-      type,
-      explanation,
-      dataUsed,
-      safety: safety.join(" "),
-      currentDose: type === "inicio" ? "No aplica" : doseText(data.amActual, data.pmActual),
-      recommendedDose: doseText(data.am, data.pm),
-      target: type === "inicio" ? "Inicio de NPH" : `HbA1c <${data.targetA1c ?? 7}%`,
-      regimen
-    };
-  }
-
-  function renderBestTrace() {
-    const body = byId("best-decision-body");
-    if (!body || !noteSignature().trim()) return;
-    refreshReviewForNote();
-    const trace = currentTrace();
-    body.innerHTML = `
-      <div class="best-trace-grid">
-        <div class="best-trace-item"><p class="best-trace-label">Razón clínica</p><p class="best-trace-value">${escapeHTML(trace.explanation)}</p></div>
-        <div class="best-trace-item"><p class="best-trace-label">Datos utilizados</p><p class="best-trace-value">${escapeHTML(trace.dataUsed)}</p></div>
-        <div class="best-trace-item"><p class="best-trace-label">Dosis actual</p><p class="best-trace-value">${escapeHTML(trace.currentDose)}</p></div>
-        <div class="best-trace-item"><p class="best-trace-label">Recomendación Clinical r2</p><p class="best-trace-value">${escapeHTML(trace.recommendedDose)}</p></div>
-        <div class="best-trace-item"><p class="best-trace-label">Meta / flujo</p><p class="best-trace-value">${escapeHTML(trace.target)}</p></div>
-        <div class="best-trace-item"><p class="best-trace-label">Seguridad</p><p class="best-trace-value">${escapeHTML(trace.safety)}</p></div>
-      </div>`;
-  }
-
   function injectBestOfUI() {
     injectBestOfStyles();
 
@@ -278,105 +164,7 @@
         </div>`);
     }
 
-
-    const noteNode = byId("nota-clinica");
-    if (noteNode && !noteNode.dataset.bestObserver) {
-      const observer = new MutationObserver(() => renderBestTrace());
-      observer.observe(noteNode, { childList: true, subtree: true, characterData: true });
-      noteNode.dataset.bestObserver = "1";
-    }
-
     updateBestReviewUI();
-    renderBestTrace();
-  }
-
-  function buildBestHistoryRecord(alias) {
-    const note = noteSignature().trim();
-    if (!note) throw new Error("No hay una nota clínica generada para guardar.");
-    const data = runtime.state.snapshot();
-    const type = currentCaseType(note);
-    const fasting = numericValues("#tabla-seguimiento .ay");
-    const preLunch = numericValues("#tabla-seguimiento .pre");
-    const weightNode = type === "inicio" ? byId("peso-paciente") : byId("peso-seguimiento");
-    const normalizedAlias = String(alias || "").trim().slice(0, 60);
-    if (!normalizedAlias) throw new Error("Ingrese un alias o código local antes de guardar.");
-    if (!bestReviewStatus) throw new Error("Registre primero la revisión profesional: aceptar o reevaluar.");
-
-    return {
-      id: typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `hist-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      savedAt: new Date().toISOString(),
-      alias: normalizedAlias,
-      type,
-      appVersion: app.version || "",
-      review: bestReviewStatus,
-      weightKg: safeNumber(weightNode?.value),
-      targetA1c: safeNumber(data.targetA1c),
-      regimenType: type === "inicio" ? (data.esquemaInicio || "") : (byId("tipo-esquema")?.value || ""),
-      previousDose: { am: safeNumber(data.amActual), pm: safeNumber(data.pmActual) },
-      recommendedDose: { am: safeNumber(data.am), pm: safeNumber(data.pm) },
-      dosePerKg: safeNumber(data.dosisKg),
-      fastingValues: fasting.slice(0, 30),
-      preLunchValues: preLunch.slice(0, 30),
-      minFasting: safeNumber(data.minAy),
-      minPreLunch: safeNumber(data.minPre),
-      meanFasting: safeNumber(data.promAy),
-      meanPreLunch: safeNumber(data.promPre),
-      criteria: String(data.criteria || "").slice(0, 1500),
-      scheme: String(data.textoEsquemaInicio || "").slice(0, 500),
-      explanation: String(data.explicacion || data.motivoEsquemaInicio || "").slice(0, 2500),
-      note: note.slice(0, 7000)
-    };
-  }
-
-  function formatBestDate(value) {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return String(value || "");
-    return new Intl.DateTimeFormat("es-CL", { dateStyle: "short", timeStyle: "short" }).format(date);
-  }
-
-  function trendSequence(entries, selector, formatter = (value) => String(value)) {
-    const values = entries.map(selector).filter((value) => value !== null && value !== undefined && Number.isFinite(Number(value)));
-    return values.length ? values.map((value) => formatter(Number(value))).join(" → ") : "Sin datos suficientes";
-  }
-
-  function renderBestHistory() {
-    const host = byId("best-history-list");
-    if (!host) return;
-    const filter = String(byId("best-history-filter")?.value || "").trim().toLocaleLowerCase("es-CL");
-    const allEntries = readBestHistory().sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
-    const entries = filter ? allEntries.filter((entry) => String(entry.alias || "").toLocaleLowerCase("es-CL").includes(filter)) : allEntries;
-
-    if (!entries.length) {
-      host.innerHTML = '<div class="card compact-card text-left"><strong>No hay registros guardados.</strong><p class="helper-text">Los casos aparecen aquí sólo después de guardarlos manualmente durante la sesión actual.</p></div>';
-      return;
-    }
-
-    const groups = new Map();
-    entries.forEach((entry) => {
-      const alias = String(entry.alias || "Sin alias");
-      if (!groups.has(alias)) groups.set(alias, []);
-      groups.get(alias).push(entry);
-    });
-
-    host.innerHTML = Array.from(groups.entries()).map(([alias, group]) => {
-      const fastingTrend = trendSequence(group, (entry) => entry.meanFasting, (value) => `${Math.round(value)} mg/dL`);
-      const doseTrend = trendSequence(group, (entry) => totalDose(entry.recommendedDose?.am, entry.recommendedDose?.pm), (value) => `${Math.round(value)} UI`);
-      const cards = [...group].reverse().map((entry) => {
-        const typeLabel = entry.type === "inicio" ? "Inicio" : entry.type === "urgencia" ? "Alerta / urgencia" : "Seguimiento";
-        const reviewLabel = entry.review === "aceptada" ? "Aceptada" : entry.review === "reevaluar" ? "Reevaluar" : "No registrada";
-        return `<article class="best-history-entry text-left" data-history-entry="${escapeHTML(entry.id)}">
-          <p class="card-title">${escapeHTML(typeLabel)} · ${escapeHTML(formatBestDate(entry.savedAt))}</p>
-          <p class="best-history-meta">Revisión profesional: ${escapeHTML(reviewLabel)} · ${escapeHTML(entry.appVersion || "versión no registrada")}</p>
-          <p><strong>Dosis previa:</strong> ${escapeHTML(doseText(entry.previousDose?.am, entry.previousDose?.pm))}</p>
-          <p><strong>Dosis recomendada:</strong> ${escapeHTML(doseText(entry.recommendedDose?.am, entry.recommendedDose?.pm))}</p>
-          <p><strong>HGT:</strong> menor ayunas ${escapeHTML(entry.minFasting ?? "N/A")} mg/dL · promedio ayunas ${escapeHTML(entry.meanFasting ?? "N/A")} mg/dL</p>
-          <details><summary>Ver nota clínica guardada</summary><pre class="nota">${escapeHTML(entry.note || "")}</pre></details>
-          <button type="button" class="btn btn-danger btn-narrow section-action" data-action="best-history-delete" data-history-id="${escapeHTML(entry.id)}">ELIMINAR REGISTRO</button>
-        </article>`;
-      }).join("");
-      return `<h3 class="best-history-group-title">${escapeHTML(alias)}</h3>
-        <div class="best-history-trend"><strong>Evolución</strong><p>Promedio ayunas (descriptivo): ${escapeHTML(fastingTrend)}</p><p>Dosis total recomendada: ${escapeHTML(doseTrend)}</p></div>${cards}`;
-    }).join("");
   }
 
   function registerBestOfActions() {
@@ -395,41 +183,6 @@
       updateBestReviewUI();
       return bestReviewStatus;
     });
-
-    actions.register("best-history-save", () => {
-      try {
-        refreshReviewForNote();
-        const record = buildBestHistoryRecord(byId("best-history-alias")?.value);
-        const entries = [record, ...readBestHistory().filter((entry) => entry.id !== record.id)].slice(0, BEST_HISTORY_LIMIT);
-        writeBestHistory(entries);
-        setBestStatus("best-history-status", `✓ Caso guardado en esta sesión: ${record.alias}`, true);
-        return record;
-      } catch (error) {
-        setBestStatus("best-history-status", error?.message || "No se pudo guardar el caso.", false);
-        return undefined;
-      }
-    });
-
-    actions.register("best-history-open", () => {
-      renderBestHistory();
-      runtime.navigation.go(8);
-      return readBestHistory();
-    });
-
-    actions.register("best-history-delete", ({ element }) => {
-      const id = element?.dataset.historyId || "";
-      if (!id) return;
-      writeBestHistory(readBestHistory().filter((entry) => entry.id !== id));
-      renderBestHistory();
-    });
-
-    actions.register("best-history-clear", () => {
-      if (!window.confirm("¿Borrar todos los casos guardados durante esta sesión?")) return;
-      writeBestHistory([]);
-      renderBestHistory();
-    });
-
-    actions.register("best-history-home", () => runtime.navigation.go(0));
   }
 
   function reloadPendingPwaUpdateIfSafe() {

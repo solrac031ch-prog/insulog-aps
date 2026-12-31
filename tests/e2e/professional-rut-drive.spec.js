@@ -1,11 +1,11 @@
 const { test, expect } = require("@playwright/test");
 
-test("Drive queda configurado automáticamente y el RUT profesional se solicita una vez al día", async ({ page }) => {
+test("Drive usa el destino de prueba en local y el RUT profesional se solicita una vez al día", async ({ page }) => {
   await page.goto("/");
 
   let status = await page.evaluate(() => window.InsulogPhase6BDocumentSync.driveStatus());
   expect(status.configured).toBe(true);
-  expect(status.automaticProductionEndpoint).toBe(true);
+  expect(status.automaticProductionEndpoint).toBe(false);
   expect(status.professionalRutRegisteredToday).toBe(true);
 
   await page.evaluate(() => localStorage.removeItem("insulog.professional.rut.daily.v1"));
@@ -25,7 +25,7 @@ test("Drive queda configurado automáticamente y el RUT profesional se solicita 
 
   status = await page.evaluate(() => window.InsulogPhase6BDocumentSync.driveStatus());
   expect(status.configured).toBe(true);
-  expect(status.automaticProductionEndpoint).toBe(true);
+  expect(status.automaticProductionEndpoint).toBe(false);
 });
 
 test("un RUT profesional válido queda disponible para el registro clínico del día", async ({ page }) => {

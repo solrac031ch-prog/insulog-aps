@@ -19,9 +19,19 @@
         .then((response) => {
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           return response.json();
+        })
+        .catch((error) => {
+          dataPromise = null; // permite reintentar tras un corte de red
+          throw error;
         });
     }
     return dataPromise;
+  }
+
+  // Los nombres provienen de un sitio externo: nunca se insertan como HTML.
+  function escapeHTML(value) {
+    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return String(value ?? "").replace(/[&<>"']/g, (character) => map[character]);
   }
 
   function precioCLP(valor) {
@@ -128,7 +138,7 @@
     );
     const stockPorBotica = mismaOferta
       .filter((item) => item.botica)
-      .map((item) => `${item.botica}: ${Number.isFinite(Number(item.stock)) ? Number(item.stock) : "disponible"}`);
+      .map((item) => `${escapeHTML(item.botica)}: ${Number.isFinite(Number(item.stock)) ? Number(item.stock) : "disponible"}`);
     const otrasPresentaciones = Math.max(0, matches.length - mismaOferta.length);
     const antiguedadHoras = data?.updated_at ? (Date.now() - new Date(data.updated_at).getTime()) / 36e5 : Infinity;
 
@@ -142,7 +152,7 @@
         <span class="farmacia-popular-badge">Disponible</span>
       </div>
       <div class="farmacia-popular-price">${precioCLP(primero.price)} <span>precio referencial de venta</span></div>
-      <div class="farmacia-popular-product">${primero.product || "Presentación disponible"}</div>
+      <div class="farmacia-popular-product">${escapeHTML(primero.product || "Presentación disponible")}</div>
       ${stockPorBotica.length ? `<div class="farmacia-popular-meta">Stock publicado · ${stockPorBotica.join(" · ")}</div>` : ""}
       ${otrasPresentaciones ? `<div class="farmacia-popular-meta">Otras ofertas coincidentes: ${otrasPresentaciones}</div>` : ""}
       <div class="farmacia-popular-updated">Actualizado ${fechaLocal(data.updated_at)}${antiguedadHoras > 48 ? " · dato con más de 48 h" : ""}</div>
@@ -202,7 +212,4 @@
   }
 
   inicializar();
-
-  const observer = new MutationObserver(() => inicializar());
-  observer.observe(document.body, { childList: true, subtree: true });
 })();

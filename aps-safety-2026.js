@@ -277,12 +277,6 @@
     const ada = bibliografia.find((item) => item.textContent.includes("ADA Standards of Care"));
     if (ada) ada.textContent = "ADA Standards of Care 2026 (seguridad, hipoglicemia e individualización)";
 
-    const p41 = document.getElementById("p41");
-    const heading = p41?.querySelector("h2");
-    if (heading) heading.textContent = "Dosis alta / posible sobreinsulinización";
-
-    const strong = p41?.querySelector(".alert-danger strong");
-    if (strong) strong.textContent = "⚠️ Dosis alta de insulina (≥0,7 UI/kg/día): evaluar posible sobreinsulinización";
   }
 
   function inputsGlicemiaSeguimiento() {
@@ -424,11 +418,6 @@
       .filter((linea) => !linea.toLowerCase().startsWith("hba1c estimada"))
       .map((linea) => linea.replace(/^Promedio global estimado:/i, "Promedio capilar global del registro:"));
 
-    lineas = lineas.map((linea) => linea.replace(
-      /^ALERTA DOSIS ALTA \(>0\.7 UI\/kg\):/i,
-      "ALERTA DOSIS ALTA / POSIBLE SOBREINSULINIZACIÓN (≥0,7 UI/kg/día):"
-    ));
-
     const tratamiento = state.get("tratamientoConcomitante") || "No registrado";
     if (!lineas.some((linea) => linea.startsWith("Tratamiento concomitante:"))) {
       const indiceEsquema = lineas.findIndex((linea) => linea.startsWith("Esquema actual:"));
@@ -500,6 +489,12 @@
       .map((input) => parseInt(input.value, 10))
       .filter((value) => Number.isFinite(value));
 
+    const invalidas = clinicalEngine.normalizeGlucoseValues([...ayunas, ...preonce]).invalid;
+    if (invalidas.length) {
+      alert(`Glicemias inválidas: ${invalidas.join(", ")} mg/dL. Corrija los valores (20 a 600 mg/dL) antes de continuar.`);
+      return true;
+    }
+
     const proposedAm = recommendation.automaticRecommendation ? recommendation.am : am;
     const proposedPm = recommendation.automaticRecommendation ? recommendation.pm : pm;
     const doseLabel = recommendation.implicatedDose === "pm" ? "PM" : (recommendation.implicatedDose === "am" ? "AM" : "");
@@ -539,7 +534,7 @@
     const data = state.snapshot();
     const nota = `SEGUIMIENTO APS
 ALERTA: HIPOGLICEMIA NIVEL 3 REFERIDA (requirió asistencia de otra persona).
-Promedios descriptivos sin excluir valores: Ayunas ${data.promAy} mg/dL | Preonce ${data.promPre} mg/dL
+Promedios descriptivos sin excluir valores: Ayunas ${data.promAy} mg/dL | Pre-almuerzo ${data.promPre} mg/dL
 Promedio capilar global del registro: ${data.promedioGlobal} mg/dL
 Esquema actual: AM ${am} UI | PM ${pm} UI
 Tratamiento concomitante: ${data.tratamientoConcomitante}

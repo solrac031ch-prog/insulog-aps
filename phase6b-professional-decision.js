@@ -10,9 +10,6 @@
   const { all, byId, show } = runtime.dom;
   const actions = runtime.actions;
   const state = runtime.state;
-  const recordMeta = new Map();
-  let phase6aAcceptBase = null;
-  let phase6aReassessBase = null;
   let baseClinicalNote = "";
   let lastComposedNote = "";
 
@@ -29,10 +26,6 @@
     if (amValue !== null && amValue > 0) parts.push(`AM ${Math.round(amValue)} UI`);
     if (pmValue !== null && pmValue > 0) parts.push(`PM ${Math.round(pmValue)} UI`);
     return parts.length ? parts.join(" · ") : "Sin dosis de NPH indicada";
-  }
-
-  function totalDose(am, pm) {
-    return (safeNumber(am) || 0) + (safeNumber(pm) || 0);
   }
 
   function rawNote() {
@@ -146,27 +139,6 @@
     if (!state.get("professionalDecision")) return;
     renderClinicalNote(buildDecisionNote());
   }
-
-  function qualityCounts() {
-    const fasting = all("#tabla-seguimiento .ay").map((input) => Number.parseInt(input.value, 10)).filter(Number.isFinite);
-    const preLunch = all("#tabla-seguimiento .pre").map((input) => Number.parseInt(input.value, 10)).filter(Number.isFinite);
-    const regimen = byId("tipo-esquema")?.value || "pm";
-    const preRequired = regimen === "am" || regimen === "2";
-    return { fasting: fasting.length, preLunch: preLunch.length, preRequired, regimen };
-  }
-
-  function qualitySnapshot() {
-    const quality = qualityCounts();
-    return {
-      fastingCount: quality.fasting,
-      fastingSufficient: quality.fasting >= 3,
-      preLunchCount: quality.preLunch,
-      preLunchRequired: quality.preRequired,
-      preLunchSufficient: !quality.preRequired || quality.preLunch >= 3,
-      sufficient: quality.fasting >= 3 && (!quality.preRequired || quality.preLunch >= 3)
-    };
-  }
-
 
   function setReviewStatus(message, tone = true) {
     const node = byId("best-review-status");
@@ -285,7 +257,6 @@
     document.head.appendChild(style);
   }
 
-
   function injectProfessionalDecisionUI() {
     const review = byId("best-professional-review");
     if (!review || byId("best-review-modify")) return;
@@ -385,7 +356,8 @@
     byId("best-final-pm").value = String(recommendation.pm);
     byId("best-modify-reason").value = state.get("professionalDecision") === "modificada" ? String(state.get("professionalReason") || "") : "";
     show(byId("best-modify-panel"), true);
-    requestAnimationFrame(() => byId("best-modify-reason")?.focus());
+    // Foco inmediato: si se difiere, puede quitar el cursor mientras se escribe la dosis.
+    byId("best-modify-reason")?.focus();
   }
 
   function saveModifiedPlan() {
@@ -414,36 +386,6 @@
     }
   }
 
-  function syncPhase6aReviewBeforeHistory() {
-    const decision = state.get("professionalDecision");
-    if ((decision === "aceptada" || decision === "modificada") && typeof phase6aAcceptBase === "function") phase6aAcceptBase({});
-    if (decision === "reevaluar" && typeof phase6aReassessBase === "function") phase6aReassessBase({});
-    renderDecisionUI();
-  }
-
-  function enhanceHistoryDOM() {
-    all(".best-history-entry[data-history-entry]").forEach((entry) => {
-      const id = entry.dataset.historyEntry;
-      const meta = recordMeta.get(id);
-      if (!meta || entry.dataset.phase6bEnhanced === "1") return;
-      entry.dataset.phase6bEnhanced = "1";
-      const header = entry.querySelector(".best-history-meta");
-      if (header && meta.professionalDecision === "modificada") header.textContent = header.textContent.replace("Aceptada", "Modificada por profesional");
-      const recommended = Array.from(entry.querySelectorAll("p")).find((node) => /Dosis recomendada:/i.test(node.textContent));
-      if (recommended) recommended.insertAdjacentHTML("afterend", `<p class="phase6b-final-dose"><strong>Decisión final:</strong> ${notePresenter.escapeHTML(meta.finalDoseText)}</p>`);
-    });
-
-    all(".best-history-group-title").forEach((title) => {
-      const alias = title.textContent.trim();
-      const trend = title.nextElementSibling;
-      if (!trend?.classList.contains("best-history-trend") || trend.querySelector("[data-phase6b-final-trend]")) return;
-      const records = Array.from(recordMeta.values()).filter((record) => record.alias === alias && record.professionalDecision !== "reevaluar");
-      if (!records.length) return;
-      const sequence = records.sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt))).map((record) => `${Math.round(record.finalTotal)} UI`).join(" → ");
-      trend.insertAdjacentHTML("beforeend", `<p data-phase6b-final-trend><strong>Dosis final profesional:</strong> ${notePresenter.escapeHTML(sequence)}</p>`);
-    });
-  }
-
   function canGeneratePatientDocument() {
     syncBaseClinicalNote();
     const decision = state.get("professionalDecision");
@@ -464,64 +406,25 @@
   }
 
   function registerActions() {
-    actions.decorate("best-review-accept", (next) => {
-      phase6aAcceptBase = next;
-      return (context) => {
-        next(context);
-        return finalizeAccepted();
-      };
+    actions.decorate("best-review-accept", (next) => (context) => {
+      next(context);
+      return finalizeAccepted();
     });
 
-    actions.decorate("best-review-reassess", (next) => {
-      phase6aReassessBase = next;
-      return (context) => {
-        next(context);
-        return finalizeReassess();
-      };
+    actions.decorate("best-review-reassess", (next) => (context) => {
+      next(context);
+      return finalizeReassess();
     });
 
     actions.register("best-review-modify", () => openModifyPanel());
     actions.register("best-review-modify-save", () => saveModifiedPlan());
     actions.register("best-review-modify-cancel", () => hideModifyPanel());
 
-    actions.decorate("best-history-save", (next) => (context) => {
-      syncBaseClinicalNote();
-      if (!state.get("professionalDecision")) {
-        setReviewStatus("Registre primero la decisión profesional.", false);
-        return undefined;
-      }
-      syncPhase6aReviewBeforeHistory();
-      const record = next(context);
-      if (!record) return record;
-      const data = state.snapshot();
-      record.review = data.professionalDecision;
-      record.professionalDecision = data.professionalDecision;
-      record.professionalReason = data.professionalReason || "";
-      record.finalDose = { am: safeNumber(data.professionalAm), pm: safeNumber(data.professionalPm) };
-      record.dataQuality = qualitySnapshot();
-      recordMeta.set(record.id, {
-        id: record.id,
-        alias: record.alias,
-        savedAt: record.savedAt,
-        professionalDecision: data.professionalDecision,
-        professionalReason: data.professionalReason || "",
-        finalDoseText: data.professionalDecision === "reevaluar" ? "Reevaluar antes de pauta definitiva" : doseText(data.professionalAm, data.professionalPm),
-        finalTotal: totalDose(data.professionalAm, data.professionalPm)
-      });
-      return record;
-    });
-
-    actions.decorate("best-history-open", (next) => (context) => {
-      const result = next(context);
-      requestAnimationFrame(enhanceHistoryDOM);
-      return result;
-    });
-
     actions.decorate("open-document", (next) => (context) => canGeneratePatientDocument() ? next(context) : undefined);
     actions.decorate("show-document", (next) => (context) => canGeneratePatientDocument() ? next(context) : undefined);
   }
 
-  function observeNoteAndHistory() {
+  function observeNote() {
     const note = byId("nota-clinica");
     if (note) {
       const observer = new MutationObserver(() => {
@@ -530,22 +433,16 @@
       });
       observer.observe(note, { childList: true, subtree: true, characterData: true });
     }
-
-    const history = byId("best-history-list");
-    if (history) {
-      const observer = new MutationObserver(() => requestAnimationFrame(enhanceHistoryDOM));
-      observer.observe(history, { childList: true, subtree: true });
-    }
   }
 
   function init() {
     injectStyles();
     injectProfessionalDecisionUI();
     registerActions();
-    observeNoteAndHistory();
+    observeNote();
     renderDecisionUI();
   }
 
-  window.InsulogPhase6B = Object.freeze({ version: "2026.09.24-phase6b-hyperglycemic-emergency-no-dose", qualitySnapshot, canGeneratePatientDocument });
+  window.InsulogPhase6B = Object.freeze({ version: "2026.09.24-phase6b-hyperglycemic-emergency-no-dose", canGeneratePatientDocument });
   document.addEventListener("DOMContentLoaded", init, { once: true });
 })();

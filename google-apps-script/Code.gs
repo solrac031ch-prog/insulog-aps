@@ -252,6 +252,16 @@ function validatePayload_(payload) {
   }
 }
 
+// Sheets interpreta como fórmula el texto que empieza con =, +, - o @.
+// El apóstrofo inicial lo guarda como texto y no queda en el valor de la celda.
+function safeCell_(value) {
+  return typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? "'" + value : value;
+}
+
+function appendSafeRow_(sheet, row) {
+  sheet.appendRow(row.map(safeCell_));
+}
+
 function requiredSheet_(spreadsheet, name) {
   const sheet = spreadsheet.getSheetByName(name);
   if (!sheet) throw new Error("No existe la hoja requerida: " + name);
@@ -529,7 +539,7 @@ function upsertPatient_(sheet, payload, timestamp) {
 
   if (!patientRow) {
     patientId = Utilities.getUuid();
-    sheet.appendRow([
+    appendSafeRow_(sheet, [
       patientId,
       patientName,
       birthDateCellValue_(patientBirthDate),
@@ -559,7 +569,7 @@ function upsertPatient_(sheet, payload, timestamp) {
     sheet.getRange(patientRow, 1).setValue(patientId);
   }
 
-  sheet.getRange(patientRow, 2).setValue(patientName);
+  sheet.getRange(patientRow, 2).setValue(safeCell_(patientName));
   if (sheet.getRange(patientRow, 3).isBlank()) {
     sheet.getRange(patientRow, 3).setValue(birthDateCellValue_(patientBirthDate));
     sheet.getRange(patientRow, 3).setNumberFormat("dd/mm/yyyy");
@@ -631,7 +641,7 @@ function appendControl_(sheet, patient, payload, timestamp, researchIds) {
   const dataPhase = String(payload.dataPhase || "PREPILOTO_OPERATIVO").trim();
   const researchEligible = payload.researchEligible === true ? "Sí" : "No";
 
-  sheet.appendRow([
+  appendSafeRow_(sheet, [
     String(payload.recordId),
     patient.patientId,
     cleanName_(payload.patientName),
@@ -743,7 +753,7 @@ function appendAutomaticHypoglycemiaEvent_(sheet, patientId, payload, timestamp)
       ? "Hipoglicemia detectada en glicemias registradas en Insulog (" + thresholdText + ")."
       : "Hipoglicemia detectada en glicemias registradas en Insulog. Menor valor: " + lowest + " mg/dL.");
 
-  sheet.appendRow([
+  appendSafeRow_(sheet, [
     Utilities.getUuid(),
     patientId,
     cleanName_(payload.patientName),
@@ -774,7 +784,7 @@ function appendAutomaticHyperglycemicEmergencyEvent_(sheet, patientId, payload, 
     "Se bloqueó la titulación ambulatoria automática de NPH."
   ].filter(Boolean).join(" ");
 
-  sheet.appendRow([
+  appendSafeRow_(sheet, [
     Utilities.getUuid(),
     patientId,
     cleanName_(payload.patientName),
@@ -956,7 +966,7 @@ function appendRawCase_(sheet, patient, payload, timestamp, researchIds) {
     timestamp.toISOString()
   ].join("|"));
 
-  sheet.appendRow([
+  appendSafeRow_(sheet, [
     Utilities.getUuid(),
     String(payload.recordId || ""),
     researchIds.patientStudyId,
