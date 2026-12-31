@@ -69,7 +69,7 @@
 
     const factor = byId("factor-dosis");
     if (factor) {
-      factor.innerHTML = '<option value="0.1">0,1 UI/kg · mayor riesgo / inicio conservador</option><option value="0.2">0,2 UI/kg · riesgo habitual</option><option value="0.3">0,3 UI/kg · hiperglicemia marcada / mayor requerimiento inicial</option>';
+      factor.innerHTML = '<option value="0.1">0,1 UI/kg · mayor riesgo / inicio conservador</option><option value="0.2">0,2 UI/kg · riesgo habitual</option><option value="0.3">0,3 UI/kg · doble dosis con insulinorresistencia</option>';
       factor.disabled = false;
       factor.removeAttribute("aria-disabled");
       factor.setAttribute("aria-describedby", "factor-dosis-ayuda-r2");
@@ -78,7 +78,7 @@
     }
 
     const guidance = document.querySelector("#p3 .guidance-content");
-    if (guidance) guidance.innerHTML = '<ul class="compact-list"><li><strong>0,1 UI/kg:</strong> mayor riesgo de hipoglicemia o mayor sensibilidad a insulina.</li><li><strong>0,2 UI/kg:</strong> inicio estándar.</li><li><strong>0,3 UI/kg:</strong> hiperglicemia marcada o mayor requerimiento inicial, siempre sujeto al juicio clínico.</li></ul>';
+    if (guidance) guidance.innerHTML = '<ul class="compact-list"><li><strong>0,1 UI/kg:</strong> mayor riesgo de hipoglicemia o mayor sensibilidad a insulina.</li><li><strong>0,2 UI/kg:</strong> inicio estándar.</li><li><strong>0,3 UI/kg:</strong> doble dosis en pacientes con insulinorresistencia (IMC &gt;30, VFG &gt;60 y menor de 70 años); otro uso queda a criterio del profesional.</li></ul>';
 
     const p4 = byId("p4");
     const tracking = p4?.querySelector(".table-guide");

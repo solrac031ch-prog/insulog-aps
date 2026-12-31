@@ -1,6 +1,6 @@
 # Insulog APS — baseline de ingeniería
 
-> **Estado vigente 2026-09-24:** la identidad clínica canónica es `APS-NPH-2026.09.24-r6`. Las secciones históricas de fases anteriores se conservan como registro de evolución; ante cualquier diferencia, mandan `clinical-protocol.json`, `clinical-engine.js` y la matriz de regresión vigente. El endurecimiento pre-piloto (identidad profesional, dataset estructurado y `CasosRaw`) está documentado en `docs/prepilot-hardening-2026-09-24.md`.
+> **Estado vigente 2026-12-31:** la identidad clínica canónica es `APS-NPH-2026.12.31-r7`. Las secciones históricas de fases anteriores se conservan como registro de evolución; ante cualquier diferencia, mandan `clinical-protocol.json`, `clinical-engine.js` y la matriz de regresión vigente. El endurecimiento pre-piloto (identidad profesional, dataset estructurado y `CasosRaw`) está documentado en `docs/prepilot-hardening-2026-09-24.md`.
 
 Este documento fija el estado técnico que debe protegerse antes de cualquier cambio relevante. Su objetivo es separar responsabilidades y evitar que cambios de interfaz, PWA, PDF, infraestructura, accesibilidad o compatibilidad alteren inadvertidamente la lógica clínica.
 
@@ -28,7 +28,7 @@ Funciones protegidas:
 - `calculateInitialDose()` — dosis inicial y reparto AM/PM;
 - `detectDiscordantHighs()` / `analyzeGlucose()` — análisis de HGT;
 - `classifyHypoglycemia()` — niveles 1, 2 y 3;
-- `calculateAdjustment()` — ajuste porcentual −20/−10/0/+10/+20% según el menor HGT del perfil;
+- `calculateAdjustment()` — ajuste porcentual −20/−10/0/+10/+20% según el menor HGT del perfil, con cambio mínimo de 1 UI;
 - `calculateSecondDose()` — segunda dosis con límites vigentes;
 - `assessDoseSafety()` — seguridad de dosis alta;
 - `calculateFollowup()` — resultado integral del seguimiento.
@@ -36,7 +36,7 @@ Funciones protegidas:
 Reglas que siguen siendo contrato:
 
 - exclusiones: DM1, embarazo, pancreatitis/cirugía pancreática y menores de 18 años;
-- inicio NPH dentro de 0,1–0,3 UI/kg; la sugerencia automática usa 0,3 UI/kg solo en doble dosis, mientras el profesional puede seleccionarlo manualmente como override documentado;
+- inicio NPH dentro de 0,1–0,3 UI/kg; la sugerencia automática usa 0,3 UI/kg solo en doble dosis e insulinorresistencia, y 0,1 UI/kg si falta edad, IMC o VFG, mientras el profesional puede seleccionarlo manualmente como override documentado;
 - hiperglicemia marcada puede sugerir esquema AM + PM;
 - seguimiento titulado con el menor de al menos 3 HGT válidos del perfil correspondiente; los promedios quedan como descripción;
 - valores altos discordantes se señalan, pero **se mantienen en el promedio**;
@@ -49,7 +49,7 @@ Reglas que siguen siendo contrato:
 
 La identidad canónica de estas reglas vive en `clinical-protocol.json`. La versión vigente es:
 
-`APS-NPH-2026.09.24-r6`
+`APS-NPH-2026.12.31-r7`
 
 Cualquier modificación intencional de dosis, umbral, criterio o conducta en `clinical-engine.js` debe tratarse como cambio clínico, actualizar esa versión y conservar verde la matriz declarada de regresión.
 

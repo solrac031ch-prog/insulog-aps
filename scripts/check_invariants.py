@@ -186,8 +186,8 @@ require(
     clinical_engine,
     [
         "InsulogClinicalEngine", "TARGET_PROFILES", "function roundUnits", "Math.round(value)",
-        "function suggestInitialScheme", "hba1cValue > 10", "containsAcuteEmergency", "Unidad de Emergencia Hospitalaria",
-        "function assessInsulinSensitivity", "bmiValue < 20", "egfrValue < 60", "ageValue > 70", "bmiValue >= 30",
+        "function suggestInitialScheme", "hba1cValue >= 10", "containsAcuteEmergency", "Unidad de Emergencia Hospitalaria",
+        "function assessInsulinSensitivity", "bmiValue < 20", "egfrValue < 60", "ageValue > 70", "bmiValue > 30",
         "function calculateInitialDose", "const allowedFactors = new Set([0.1, 0.2, 0.3])",
         "function detectDiscordantHighs", "function analyzeGlucose", "hypoglycemiaLevel2", "minimum < 54", "minimum < 70",
         "function classifyHypoglycemia", "requiredAssistance", "urgent: true",

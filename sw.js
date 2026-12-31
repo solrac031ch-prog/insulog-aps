@@ -1,37 +1,37 @@
 "use strict";
 
-const CACHE_NAME = "insulog-shell-7e146ccfec11ff65";
-const DEPLOYMENT_REVISION = "release-7e146ccfec11ff65";
-const PDF_PREVIEW_PATH = "./pdf-preview.html?v=7e146ccfec11ff65";
+const CACHE_NAME = "insulog-shell-30476fd836da011d";
+const DEPLOYMENT_REVISION = "release-30476fd836da011d";
+const PDF_PREVIEW_PATH = "./pdf-preview.html?v=30476fd836da011d";
 
 const APP_SHELL = [
   "./index.html",
   PDF_PREVIEW_PATH,
-  "./styles.css?v=7e146ccfec11ff65",
-  "./document-flow.css?v=7e146ccfec11ff65",
-  "./pdf-enhancements.css?v=7e146ccfec11ff65",
-  "./pdf-design-2026.css?v=7e146ccfec11ff65",
-  "./aps-safety-2026.css?v=7e146ccfec11ff65",
-  "./farmacia-popular.css?v=7e146ccfec11ff65",
-  "./app-runtime.js?v=7e146ccfec11ff65",
-  "./clinical-engine.js?v=7e146ccfec11ff65",
-  "./clinical-copy.js?v=7e146ccfec11ff65",
-  "./note-presenter.js?v=7e146ccfec11ff65",
-  "./app.js?v=7e146ccfec11ff65",
-  "./safety-guard.js?v=7e146ccfec11ff65",
-  "./patient-document.js?v=7e146ccfec11ff65",
-  "./pdf-enhancements.js?v=7e146ccfec11ff65",
-  "./aps-safety-2026.js?v=7e146ccfec11ff65",
-  "./farmacia-popular.js?v=7e146ccfec11ff65",
-  "./document-flow.js?v=7e146ccfec11ff65",
-  "./app-shell.js?v=7e146ccfec11ff65",
-  "./phase6b-professional-decision.js?v=7e146ccfec11ff65",
-  "./phase6b-document-sync.js?v=7e146ccfec11ff65",
-  "./manifest.webmanifest?v=7e146ccfec11ff65",
-  "./assets/icons/icon-32.png?v=7e146ccfec11ff65",
-  "./assets/icons/icon-180.png?v=7e146ccfec11ff65",
-  "./assets/icons/icon-192.png?v=7e146ccfec11ff65",
-  "./assets/icons/icon-512.png?v=7e146ccfec11ff65"
+  "./styles.css?v=30476fd836da011d",
+  "./document-flow.css?v=30476fd836da011d",
+  "./pdf-enhancements.css?v=30476fd836da011d",
+  "./pdf-design-2026.css?v=30476fd836da011d",
+  "./aps-safety-2026.css?v=30476fd836da011d",
+  "./farmacia-popular.css?v=30476fd836da011d",
+  "./app-runtime.js?v=30476fd836da011d",
+  "./clinical-engine.js?v=30476fd836da011d",
+  "./clinical-copy.js?v=30476fd836da011d",
+  "./note-presenter.js?v=30476fd836da011d",
+  "./app.js?v=30476fd836da011d",
+  "./safety-guard.js?v=30476fd836da011d",
+  "./patient-document.js?v=30476fd836da011d",
+  "./pdf-enhancements.js?v=30476fd836da011d",
+  "./aps-safety-2026.js?v=30476fd836da011d",
+  "./farmacia-popular.js?v=30476fd836da011d",
+  "./document-flow.js?v=30476fd836da011d",
+  "./app-shell.js?v=30476fd836da011d",
+  "./phase6b-professional-decision.js?v=30476fd836da011d",
+  "./phase6b-document-sync.js?v=30476fd836da011d",
+  "./manifest.webmanifest?v=30476fd836da011d",
+  "./assets/icons/icon-32.png?v=30476fd836da011d",
+  "./assets/icons/icon-180.png?v=30476fd836da011d",
+  "./assets/icons/icon-192.png?v=30476fd836da011d",
+  "./assets/icons/icon-512.png?v=30476fd836da011d"
 ];
 
 const SHELL_ASSET_BY_PATH = new Map(

@@ -326,7 +326,7 @@
       return Object.freeze({ badge: "Pendiente", kind: "error", message: "Envío pendiente" });
     }
     if (operationalSyncState.kind === "sent") {
-      return Object.freeze({ badge: "Enviado", kind: "sent", message: "Registro enviado" });
+      return Object.freeze({ badge: "Enviado", kind: "sent", message: "Enviado, sin confirmación" });
     }
     return Object.freeze({ badge: "Activo", kind: "ready", message: "" });
   }
@@ -947,8 +947,8 @@
         console.info("Insulog: seguimiento Drive aún no configurado; no se almacenó información identificatoria localmente.");
         return;
       }
-      setOperationalSyncState("sent", "Registro enviado");
-      showOperationalToast("Registro enviado a la base operativa.", "success");
+      setOperationalSyncState("sent", "Enviado, sin confirmación");
+      showOperationalToast("Registro enviado. Insulog no puede confirmar que se guardó: verifíquelo en la planilla.", "success");
       window.setTimeout(() => {
         if (operationalSyncState.kind === "sent" && transientRetryQueue.length === 0) {
           setOperationalSyncState("ready");
@@ -984,8 +984,8 @@
     }
 
     if (!transientRetryQueue.length && resentAny) {
-      setOperationalSyncState("sent", "Registro enviado");
-      showOperationalToast("Registro pendiente reenviado.", "success");
+      setOperationalSyncState("sent", "Enviado, sin confirmación");
+      showOperationalToast("Registro pendiente reenviado. Insulog no puede confirmar que se guardó: verifíquelo en la planilla.", "success");
       resetOperationalStateLater();
     }
   }

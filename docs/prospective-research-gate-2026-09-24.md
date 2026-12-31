@@ -116,7 +116,7 @@ Cada incidente debe registrar fecha, alcance, contención, análisis de causa, c
 
 ## 5. Protección de datos en transición normativa
 
-A 24-09-2026 sigue vigente la Ley 19.628 en su versión actual. La Ley 21.719 entra en vigor el 01-12-2026.
+A 24-09-2026 sigue vigente la Ley 19.628 en su versión actual. La entrada en vigor de la Ley 21.719, prevista para el 01-12-2026, fue postergada al 15-10-2027 por la Ley 21.855.
 
 Dado que una fase prospectiva puede atravesar esa fecha, Insulog debe diseñarse desde ahora al estándar más exigente: finalidad definida, minimización, control de acceso, trazabilidad, seguridad, derechos del titular y responsabilidades documentadas.
 
@@ -159,4 +159,4 @@ Solo al cerrar todos esos puntos puede cambiarse este gate a **GO**, registrando
 - Ley 20.120, BCN: https://www.bcn.cl/leychile/navegar?i=253478
 - DS 114/2010 MINSAL, BCN: https://www.bcn.cl/leychile/navegar?i=1032919
 - Ley 19.628, BCN: https://www.bcn.cl/leychile/Navegar?dt=open&idLey=19628
-- Ley 21.719, BCN (vigencia 01-12-2026): https://www.bcn.cl/leychile/navegar?i=1209272
+- Ley 21.719, BCN (vigencia 15-10-2027): https://www.bcn.cl/leychile/navegar?i=1209272

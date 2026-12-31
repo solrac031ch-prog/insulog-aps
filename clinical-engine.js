@@ -12,7 +12,7 @@
     8.5: Object.freeze({ hba1c: 8.5, lower: 100, upper: 160, high10: 220 })
   });
 
-  const CLINICAL_ENGINE_VERSION = "APS-NPH-2026.09.24-r6";
+  const CLINICAL_ENGINE_VERSION = "APS-NPH-2026.12.31-r7";
   const MIN_REQUIRED_READINGS = 3;
   const GLUCOSE_MIN_MGDL = 20;
   const GLUCOSE_MAX_MGDL = 600;
@@ -53,9 +53,6 @@
     const ageValue = Number(age);
     const bmiValue = Number(bmi);
     const egfrValue = Number(egfr);
-    if (!Number.isFinite(ageValue) || !Number.isFinite(bmiValue) || !Number.isFinite(egfrValue)) {
-      return Object.freeze({ category: "uncertain", factor: 0.1, label: "Datos incompletos · inicio conservador" });
-    }
     const sensitive = hypoRisk.length > 0 ||
       (Number.isFinite(bmiValue) && bmiValue < 20) ||
       (Number.isFinite(egfrValue) && egfrValue < 60) ||
@@ -63,9 +60,12 @@
 
     if (sensitive) return Object.freeze({ category: "sensitive", factor: 0.1, label: "Insulinosensible" });
 
-    const resistant = Number.isFinite(bmiValue) && bmiValue >= 30 &&
-      Number.isFinite(egfrValue) && egfrValue >= 60 &&
-      Number.isFinite(ageValue) && ageValue < 70;
+    // Un criterio de sensibilidad conocido prima aunque falten otros datos; sin él, faltar datos nunca habilita un factor mayor.
+    if (!Number.isFinite(ageValue) || !Number.isFinite(bmiValue) || !Number.isFinite(egfrValue)) {
+      return Object.freeze({ category: "uncertain", factor: 0.1, label: "Datos incompletos · inicio conservador" });
+    }
+
+    const resistant = bmiValue > 30 && egfrValue > 60 && ageValue < 70;
 
     if (resistant) return Object.freeze({ category: "resistant", factor: 0.2, label: "Insulinorresistente" });
     return Object.freeze({ category: "usual", factor: 0.2, label: "Sensibilidad usual" });
@@ -79,7 +79,7 @@
     const emergency = containsAcuteEmergency(allClinicalFlags);
     const sensitivity = assessInsulinSensitivity({ age, bmi, egfr, hypoRisk });
     const markedHyperglycemia =
-      (Number.isFinite(hba1cValue) && hba1cValue >= 11) ||
+      (Number.isFinite(hba1cValue) && hba1cValue >= 10) ||
       (Number.isFinite(fastingValue) && fastingValue >= 250) ||
       (Number.isFinite(casualValue) && casualValue >= 300) ||
       catabolic.some((item) => !containsAcuteEmergency([item]));
@@ -99,7 +99,7 @@
     const patientPreference = initiationCriteria.some((item) => /deseo|acepta/i.test(String(item)));
     const clinicalInitiationCriteria = initiationCriteria.filter((item) => !/deseo|acepta/i.test(String(item)));
 
-    if (Number.isFinite(hba1cValue) && hba1cValue > 10) criteria.push(`HbA1c ${hba1cValue}% (>10%)`);
+    if (Number.isFinite(hba1cValue) && hba1cValue >= 10) criteria.push(`HbA1c ${hba1cValue}% (≥10%)`);
     if (Number.isFinite(casualValue) && casualValue >= 300 && catabolic.length > 0) criteria.push(`Glicemia casual ${casualValue} mg/dL con síntomas de descompensación`);
     criteria.push(...clinicalInitiationCriteria, ...catabolic.filter((item) => !containsAcuteEmergency([item])));
 
@@ -123,7 +123,11 @@
       reason = "Alto riesgo o mayor sensibilidad a insulina; se sugiere dosis menor, ajuste progresivo y control precoz.";
     }
 
-    const suggestedFactor = conservativeStart ? 0.1 : (scheme === "doble_dosis" && markedHyperglycemia ? 0.3 : 0.2);
+    // Tabla 5 MINSAL: 0,3 UI/kg solo en doble dosis e insulinorresistencia.
+    const suggestedFactor = scheme === "doble_dosis" && sensitivity.category === "resistant" ? 0.3 : sensitivity.factor;
+    if (sensitivity.category === "uncertain") {
+      reason += " Falta edad, IMC o VFG: se sugiere 0,1 UI/kg hasta completar esos datos.";
+    }
 
     return Object.freeze({
       emergency: false, emergencyReason: "", criteria, criteriaText: criteria.join(", "), patientPreference,
@@ -189,6 +193,14 @@
     return Object.freeze({ nivel: 1, minimo: minimum, urgent: false, nota: "Hipoglicemia nivel 1 detectada (<70 y ≥54 mg/dL): revisar causas y reforzar prevención." });
   }
 
+  // Evita que el redondeo anule un ajuste indicado; no lleva una dosis activa a 0 UI.
+  function applyPercentChange(dose, percent) {
+    const rounded = roundUnits(dose * (1 + percent / 100));
+    if (dose <= 0 || percent === 0) return rounded;
+    if (percent > 0) return Math.max(dose + 1, rounded);
+    return Math.max(1, Math.min(dose - 1, rounded));
+  }
+
   function calculateAdjustment(analysis, doseName, currentDose = 0, targetA1c = 7) {
     const current = Number(currentDose);
     const dose = Number.isFinite(current) && current >= 0 ? roundUnits(current) : 0;
@@ -210,15 +222,17 @@
     else if (reference <= profile.high10) percent = 10;
     else percent = 20;
 
-    const newDose = Math.max(0, roundUnits(dose * (1 + percent / 100)));
+    const newDose = applyPercentChange(dose, percent);
     const ajuste = newDose - dose;
+    const minimumStep = percent !== 0 && ajuste !== 0 && roundUnits(dose * (1 + percent / 100)) === dose;
+    const cannotReduce = percent < 0 && dose === 1;
     let action = "mantener";
     if (percent > 0) action = `aumentar ${percent}%`;
     if (percent < 0) action = `disminuir ${Math.abs(percent)}%`;
 
     return Object.freeze({
       ajuste, percent, newDose, reference, target: profile, dataSufficient: true, blocked: false,
-      texto: `${doseName}: ${action} usando el menor de los controles (${reference} mg/dL), meta preprandial ${profile.lower}-${profile.upper} mg/dL para HbA1c objetivo <${profile.hba1c}%.`
+      texto: `${doseName}: ${action} usando el menor de los controles (${reference} mg/dL), meta preprandial ${profile.lower}-${profile.upper} mg/dL para HbA1c objetivo <${profile.hba1c}%.${minimumStep ? " Se aplica el cambio mínimo de 1 UI." : ""}${cannotReduce ? " La dosis ya es de 1 UI y no puede reducirse automáticamente: evaluar suspensión con criterio médico." : ""}`
     });
   }
 
@@ -298,7 +312,15 @@
       });
     }
 
-    const reduced = Math.max(1, roundUnits(implicatedCurrent * 0.8));
+    if (implicatedCurrent === 1) {
+      return Object.freeze({
+        ...base,
+        implicatedDose,
+        reason: "La dosis probablemente implicada es de 1 UI y no puede reducirse automáticamente: evaluar suspensión con criterio médico."
+      });
+    }
+
+    const reduced = applyPercentChange(implicatedCurrent, -20);
     const nextAm = implicatedDose === "am" ? reduced : am;
     const nextPm = implicatedDose === "pm" ? reduced : pm;
     const doseLabel = implicatedDose === "pm" ? "PM" : "AM";

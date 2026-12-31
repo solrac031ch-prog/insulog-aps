@@ -104,7 +104,7 @@ El release técnico vigente se obtiene del fingerprint canónico del app shell y
 
 ## Cambios clínicos
 
-La versión clínica vigente es **`APS-NPH-2026.09.24-r6`** y vive en `clinical-protocol.json`.
+La versión clínica vigente es **`APS-NPH-2026.12.31-r7`** y vive en `clinical-protocol.json`.
 
 El baseline r2 alinea el motor con la Vía Clínica DM2 MINSAL 2026, el protocolo MINSAL de insulinización NPH y la capa de seguridad/hipoglicemia ADA 2026. Las adaptaciones locales deliberadas están declaradas en `clinical-protocol.json`.
 
@@ -135,6 +135,7 @@ La emulación cross-browser no reemplaza dispositivos físicos. El protocolo de 
 - Fase 11A: versionado explícito y gobernanza del protocolo clínico.
 - Fase 11B: generación de notas clínicas separada del DOM con regresión exacta.
 - Clinical r6: matriz MINSAL para factor inicial automático (0,3 UI/kg solo en doble dosis), HGT de seguimiento 20–600 mg/dL y guardrails de urgencia/dosis basal.
+- Clinical r7: 0,3 UI/kg solo en doble dosis e insulinorresistencia, doble dosis desde HbA1c 10%, inicio conservador ante datos faltantes y cambio mínimo de 1 UI.
 - Pre-piloto 2026-09-24: identidad profesional visible/cambiable y trazabilidad de investigación pseudonimizada en `CasosRaw`. Ver `docs/prepilot-hardening-2026-09-24.md`.
 
 Para el detalle y la deuda técnica vigente, revisar [`docs/engineering-baseline.md`](docs/engineering-baseline.md), [`docs/phase11a-clinical-protocol-versioning.md`](docs/phase11a-clinical-protocol-versioning.md) y [`docs/phase11b-clinical-copy.md`](docs/phase11b-clinical-copy.md).
