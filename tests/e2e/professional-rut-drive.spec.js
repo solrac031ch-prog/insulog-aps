@@ -121,7 +121,7 @@ test("Inicio muestra el profesional activo enmascarado y permite cambiarlo", asy
   await expect(identity.locator(".professional-card__status.ok")).toHaveAttribute("aria-label", "Registro operativo activo");
   await expect(identity.locator(".professional-card__dot")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cambiar", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Cerrar", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cerrar sesión profesional", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Cambiar", exact: true }).click();
   await expect(page.locator("#professional-rut-gate")).toBeVisible();
@@ -221,6 +221,6 @@ test("la sesión profesional conserva estilo crítico aunque el RUT ya esté gua
       borderRadius: style.borderRadius
     };
   });
-  expect(computed.display).toBe("flex");
+  expect(computed.display).toBe("inline-flex");
   expect(parseFloat(computed.borderRadius)).toBeGreaterThanOrEqual(10);
 });
