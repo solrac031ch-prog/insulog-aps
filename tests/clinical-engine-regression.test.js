@@ -7,9 +7,9 @@ function dose(result) {
   return { am: result.am, pm: result.pm, scheme: result.schemeFinal };
 }
 
-let result = engine.suggestInitialScheme({ hba1c: 10, initiationCriteria: [] });
+let result = engine.suggestInitialScheme({ hba1c: 9.9, initiationCriteria: [] });
 assert.equal(result.criteria.length, 0);
-result = engine.suggestInitialScheme({ hba1c: 10.1, initiationCriteria: [] });
+result = engine.suggestInitialScheme({ hba1c: 10, initiationCriteria: [] });
 assert.equal(result.criteria.length, 1);
 result = engine.suggestInitialScheme({ initiationCriteria: ["Deseo del paciente"] });
 assert.equal(result.criteria.length, 0);

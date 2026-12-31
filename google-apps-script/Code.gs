@@ -727,7 +727,7 @@ function appendAutomaticHypoglycemiaEvent_(sheet, patientId, payload, timestamp)
 
   const lowest = nullableNumber_(payload.lowestGlucose);
   const level3 = Boolean(payload.hypoglycemiaLevel3);
-  const severity = level3 ? "Nivel 3" : (payload.hypoglycemia54 ? "Moderado" : "Leve");
+  const severity = level3 ? "Nivel 3" : (payload.hypoglycemia54 ? "Nivel 2" : "Nivel 1");
   const thresholdText = payload.hypoglycemia54 ? "<54 mg/dL" : "<70 mg/dL";
   const detail = level3
     ? [

@@ -59,7 +59,7 @@ test("arranca sin errores JavaScript y monta las APIs explícitas", async ({ pag
     shell: Boolean(window.InsulogShell),
     version: window.InsulogApp?.version
   }));
-  expect(architecture).toEqual({ runtime: true, engine: true, app: true, shell: true, version: "2026.09.24-clinical-r6" });
+  expect(architecture).toEqual({ runtime: true, engine: true, app: true, shell: true, version: "2026.12.31-clinical-r7" });
   expect(pageErrors).toEqual([]);
 });
 
@@ -71,12 +71,12 @@ test("la exclusión clínica mantiene al paciente fuera del algoritmo APS", asyn
   await expect(page.locator("#alerta")).toBeVisible();
 });
 
-test("HbA1c 11% puede sugerir 0,3 UI/kg y doble dosis en Clinical r6", async ({ page }) => {
+test("HbA1c 10% con insulinorresistencia sugiere 0,3 UI/kg y doble dosis", async ({ page }) => {
   await openDefinition(page);
   await page.locator("#p2").getByRole("button", { name: "INICIO DE INSULINA", exact: true }).click();
-  await page.locator("#hba1c-inicio").fill("11");
+  await page.locator("#hba1c-inicio").fill("10");
   await page.locator("#edad-inicio").fill("60");
-  await page.locator("#imc-inicio").fill("25");
+  await page.locator("#imc-inicio").fill("32");
   await page.locator("#vfg-inicio").fill("90");
   await page.locator("#p2").getByRole("button", { name: "SIGUIENTE: DOSIFICACIÓN", exact: true }).click();
   await expectActivePage(page, "p25");
@@ -91,6 +91,21 @@ test("HbA1c 11% puede sugerir 0,3 UI/kg y doble dosis en Clinical r6", async ({ 
   expect({ am: data.am, pm: data.pm }).toEqual({ am: 14, pm: 7 });
   await expect(page.locator("#nota-clinica")).toContainText("NPH doble dosis AM + PM");
   await expect(page.locator("#nota-clinica")).toContainText("Factor aplicado: 0,3 UI/kg");
+});
+
+test("sin edad, IMC ni VFG sugiere 0,1 UI/kg y avisa que faltan datos", async ({ page }) => {
+  await openDefinition(page);
+  await page.locator("#p2").getByRole("button", { name: "INICIO DE INSULINA", exact: true }).click();
+  await page.locator("#hba1c-inicio").fill("11.5");
+  await page.locator("#glicemia-ayunas-inicio").fill("280");
+  await page.locator("#p2").getByRole("button", { name: "SIGUIENTE: DOSIFICACIÓN", exact: true }).click();
+  await page.locator("#continuar-dosificacion-inicio").click();
+  await expect(page.locator("#factor-dosis")).toHaveValue("0.1");
+  await expect(page.locator("#resumen-esquema-inicio")).toContainText("Falta edad, IMC o VFG");
+  await page.locator("#peso-paciente").fill("80");
+  await page.locator("#p3").getByRole("button", { name: "CALCULAR DOSIS Y GENERAR NOTA", exact: true }).click();
+  const data = await runtimeState(page);
+  expect(data.am + data.pm).toBe(8);
 });
 
 test("riesgo de hipoglicemia usa 0,1 UI/kg y redondeo a unidad completa", async ({ page }) => {

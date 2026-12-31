@@ -12,12 +12,12 @@ assert.equal(engine.assessInsulinSensitivity({ age: 60, bmi: 32, egfr: 80 }).cat
 assert.equal(engine.assessInsulinSensitivity({ age: 60, bmi: 25, egfr: 80 }).category, "usual");
 assert.equal(engine.assessInsulinSensitivity({ age: 60, bmi: 32, egfr: 45 }).category, "sensitive", "VFG baja prima sobre IMC");
 
-let decision = engine.suggestInitialScheme({ hba1c: 10, fasting: 150, casual: 250 });
-assert.equal(decision.criteria.length, 0, "HbA1c 10% aislada no supera el umbral >10%");
+let decision = engine.suggestInitialScheme({ hba1c: 9.9, fasting: 150, casual: 250 });
+assert.equal(decision.criteria.length, 0, "HbA1c <10% aislada no es criterio");
 
-decision = engine.suggestInitialScheme({ hba1c: 10.1, fasting: 150, age: 60, bmi: 25, egfr: 90 });
+decision = engine.suggestInitialScheme({ hba1c: 10, fasting: 150, age: 60, bmi: 25, egfr: 90 });
 assert.equal(decision.criteria.length, 1);
-assert.equal(decision.scheme, "monodosis_pm");
+assert.equal(decision.scheme, "doble_dosis", "MINSAL: HbA1c ≥10% orienta a doble dosis");
 assert.equal(decision.factor, 0.2);
 
 decision = engine.suggestInitialScheme({ hba1c: 11, fasting: 110, age: 60, bmi: 25, egfr: 90 });
@@ -26,7 +26,31 @@ assert.equal(decision.factor, 0.2, "MINSAL: la sugerencia automática en monodos
 
 decision = engine.suggestInitialScheme({ hba1c: 11, fasting: 260, age: 60, bmi: 25, egfr: 90 });
 assert.equal(decision.scheme, "doble_dosis");
-assert.equal(decision.factor, 0.3, "MINSAL: 0,3 UI/kg automático se reserva para doble dosis");
+assert.equal(decision.factor, 0.2, "MINSAL: doble dosis con sensibilidad usual usa 0,2 UI/kg");
+
+// Tablas 4 y 5 MINSAL, con los límites exactos.
+const marked = { hba1c: 11.5, fasting: 280 };
+const factorCases = [
+  [{}, 0.1, "uncertain"],
+  [{ age: 80 }, 0.1, "sensitive"],
+  [{ egfr: 25 }, 0.1, "sensitive"],
+  [{ bmi: 18 }, 0.1, "sensitive"],
+  [{ bmi: 35 }, 0.1, "uncertain"],
+  [{ age: 60, bmi: 35 }, 0.1, "uncertain"],
+  [{ age: 60, bmi: 28, egfr: 90 }, 0.2, "usual"],
+  [{ age: 60, bmi: 30, egfr: 90 }, 0.2, "usual"],
+  [{ age: 60, bmi: 30.1, egfr: 60 }, 0.2, "usual"],
+  [{ age: 70, bmi: 35, egfr: 90 }, 0.2, "usual"],
+  [{ age: 60, bmi: 30.1, egfr: 90 }, 0.3, "resistant"]
+];
+for (const [patient, factor, category] of factorCases) {
+  const result = engine.suggestInitialScheme({ ...marked, ...patient });
+  assert.equal(result.factor, factor, JSON.stringify(patient));
+  assert.equal(result.sensitivity.category, category, JSON.stringify(patient));
+  assert.equal(/Falta edad, IMC o VFG/.test(result.reason), category === "uncertain");
+}
+decision = engine.suggestInitialScheme({ hba1c: 9.9, fasting: 180, age: 60, bmi: 35, egfr: 90 });
+assert.deepEqual([decision.scheme, decision.factor], ["monodosis_pm", 0.2], "monodosis no usa 0,3 aunque haya resistencia");
 
 decision = engine.suggestInitialScheme({ initiationCriteria: ["Deseo del paciente"] });
 assert.equal(decision.criteria.length, 0);
@@ -69,6 +93,28 @@ for (const testCase of adjustmentCases) {
   assert.equal(result.percent, testCase.percent);
   assert.equal(result.newDose, testCase.next);
 }
+
+// El redondeo no anula un ajuste indicado en dosis pequeñas.
+const smallDoseCases = [
+  { values: [160, 160, 160], dose: 4, next: 5 },
+  { values: [181, 181, 181], dose: 2, next: 3 },
+  { values: [75, 90, 100], dose: 4, next: 3 },
+  { values: [75, 90, 100], dose: 5, next: 4 },
+  { values: [60, 90, 100], dose: 2, next: 1 },
+  { values: [60, 90, 100], dose: 1, next: 1 },
+  { values: [100, 100, 100], dose: 4, next: 4 }
+];
+for (const { values, dose, next } of smallDoseCases) {
+  const result = engine.calculateAdjustment(engine.analyzeGlucose(values, "Ayunas"), "PM", dose, 7);
+  assert.equal(result.newDose, next, `${dose} UI con ${values[0]} mg/dL`);
+  assert.equal(/evaluar suspensión/.test(result.texto), dose === 1);
+}
+let smallFollowup = engine.calculateFollowup({
+  weightKg: 40, regimenType: "2", amDose: 4, pmDose: 4, fastingValues: [65, 90, 100], preLunchValues: [160, 160, 160], targetA1c: 7
+});
+assert.deepEqual([smallFollowup.am, smallFollowup.pm], [4, 3], "la hipoglicemia sigue bloqueando el aumento mínimo");
+smallFollowup = engine.calculateFollowup({ weightKg: 10, regimenType: "pm", amDose: 0, pmDose: 4, fastingValues: [160, 160, 160], targetA1c: 7 });
+assert.equal(smallFollowup.pm, 4, "el techo de 0,5 UI/kg sigue bloqueando el aumento mínimo");
 
 let followup = engine.calculateFollowup({
   weightKg: 70, regimenType: "pm", amDose: 0, pmDose: 20,
@@ -132,5 +178,10 @@ level3 = engine.recommendLevel3HypoglycemiaAdjustment({
 });
 assert.equal(level3.automaticRecommendation, false);
 assert.match(level3.reason, /pérdida de conciencia|convulsión/i);
+
+level3 = engine.recommendLevel3HypoglycemiaAdjustment({ regimenType: "pm", amDose: 0, pmDose: 2, timing: "fasting", reversibleCause: "none" });
+assert.deepEqual([level3.automaticRecommendation, level3.pm], [true, 1]);
+level3 = engine.recommendLevel3HypoglycemiaAdjustment({ regimenType: "pm", amDose: 0, pmDose: 1, timing: "fasting", reversibleCause: "none" });
+assert.deepEqual([level3.automaticRecommendation, level3.requiresMedicalAdjustment, level3.pm], [false, true, 1]);
 
 console.log("Clinical engine r3 checks passed");

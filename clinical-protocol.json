@@ -1,6 +1,6 @@
 {
   "protocolId": "insulog-aps-nph",
-  "version": "APS-NPH-2026.09.24-r6",
+  "version": "APS-NPH-2026.12.31-r7",
   "status": "active",
   "scope": "Insulinización con NPH en APS chilena: inicio, seguimiento, hipoglicemia, metas individualizadas y seguridad de dosis basal.",
   "engine": "clinical-engine.js",
@@ -15,7 +15,9 @@
     "No se autoriza autotitulación por el paciente; la dosis sugerida requiere revisión clínica.",
     "Hipoglicemia nivel 3: si el momento identifica una dosis NPH probablemente implicada, no hay causa reversible clara y no hubo pérdida de conciencia/convulsión, Insulog propone reducir 20% esa dosis; es una regla local de seguridad y no un porcentaje prescrito por ADA.",
     "Hipoglicemia nivel 3 con causa reversible, patrón temporal ambiguo o pérdida de conciencia/convulsión no recibe reducción porcentual automática y requiere ajuste médico o reevaluación.",
-    "La sugerencia automática respeta la Tabla 6 MINSAL: monodosis AM o PM usa 0,1 o 0,2 UI/kg; 0,3 UI/kg se sugiere automáticamente solo con esquema NPH doble dosis. El profesional puede seleccionar 0,3 UI/kg manualmente como override documentado."
+    "La sugerencia automática respeta las Tablas 4 y 5 MINSAL: 0,3 UI/kg solo en NPH doble dosis e insulinorresistencia (IMC >30, VFG >60 y edad <70); 0,2 UI/kg en el resto sin criterios de sensibilidad. El profesional puede seleccionar 0,3 UI/kg manualmente como override documentado.",
+    "Basta un criterio de sensibilidad conocido (edad >70, IMC <20 o VFG <60) para sugerir 0,1 UI/kg aunque falten otros datos. Si falta edad, IMC o VFG y no hay un criterio conocido, también se sugiere 0,1 UI/kg.",
+    "Un ajuste porcentual indicado cambia al menos 1 UI aunque el redondeo lo anule, respetando el bloqueo por hipoglicemia y el techo de 0,5 UI/kg/día. Una dosis activa de 1 UI no se reduce automáticamente y exige evaluación médica. El protocolo MINSAL no define una regla de redondeo."
   ],
   "regressionMatrix": [
     "tests/clinical-engine.test.js",
@@ -24,7 +26,7 @@
     "tests/clinical-engine-hardening.test.js"
   ],
   "changePolicy": "Todo cambio intencional de dosis, umbral, criterio o conducta clínica en clinical-engine.js debe cambiar esta versión y mantener verde la matriz de regresión clínica.",
-  "hardeningRevision": "2026.09.24-prepilot-factor-glucose-alignment-r6",
+  "hardeningRevision": "2026.12.31-initial-dose-small-dose-r7",
   "safetyGuards": [
     "El motor no titula con menos de 3 glicemias válidas del perfil requerido.",
     "Valores de glicemia inválidos bloquean la titulación automática en vez de ser ignorados silenciosamente.",
