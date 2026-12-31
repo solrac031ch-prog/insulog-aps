@@ -102,7 +102,8 @@
 
   const safetyState = {
     clasificacionHipo: "",
-    revisionHipo: null
+    revisionHipo: null,
+    nivel3SinMedicion: false
   };
 
   function buscarMedicamento(input) {
@@ -347,6 +348,25 @@
     alerta.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  // ADA define el nivel 3 por la necesidad de asistencia, independientemente de la glicemia.
+  function abrirNivel3SinMedicion() {
+    const evento = evaluarHipoglicemiaADA();
+    safetyState.revisionHipo = null;
+    safetyState.nivel3SinMedicion = !evento;
+    if (evento) mostrarRevisionHipoglicemia(evento);
+    else mostrarRevisionSinMedicion();
+    mostrarRevisionNivel3();
+  }
+
+  function mostrarRevisionSinMedicion() {
+    const alerta = document.getElementById("alerta-hipoglicemia-ada");
+    document.getElementById("hipo-ada-titulo").textContent = "⚠️ Hipoglicemia nivel 3 referida";
+    document.getElementById("hipo-ada-descripcion").textContent = "No hay un HGT <70 mg/dL en el registro. Confirme que el episodio requirió ayuda de otra persona.";
+    alerta.classList.remove("is-hidden");
+    alerta.setAttribute("aria-hidden", "false");
+    alerta.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   function confirmarRevisionNivel3() {
     const timing = document.getElementById("hipo3-momento")?.value || "";
     const reversibleCause = document.getElementById("hipo3-causa")?.value || "";
@@ -376,6 +396,7 @@
     sinAyuda?.addEventListener("click", () => resolverRevisionHipoglicemia(false));
     conAyuda?.addEventListener("click", () => resolverRevisionHipoglicemia(true));
     continuarNivel3?.addEventListener("click", confirmarRevisionNivel3);
+    document.getElementById("hipo3-sin-medicion")?.addEventListener("click", abrirNivel3SinMedicion);
     limpiarRevisionNivel3();
     ocultarRevisionHipoglicemia();
   }
@@ -383,8 +404,16 @@
   function resolverRevisionHipoglicemia(requirioAyuda) {
     const evento = evaluarHipoglicemiaADA();
 
+    if (!evento && requirioAyuda) {
+      safetyState.revisionHipo = null;
+      safetyState.nivel3SinMedicion = true;
+      mostrarRevisionNivel3();
+      return;
+    }
+
     if (!evento) {
       safetyState.revisionHipo = null;
+      safetyState.nivel3SinMedicion = false;
       limpiarRevisionNivel3();
       ocultarRevisionHipoglicemia();
       actions.invoke("calculate-followup");
@@ -459,10 +488,7 @@
     let am = parseInt(document.getElementById("am-actual")?.value, 10) || 0;
     let pm = parseInt(document.getElementById("pm-actual")?.value, 10) || 0;
 
-    if (!Number.isFinite(peso) || peso <= 0 || peso > 300) {
-      alert("Ingrese un peso válido entre 1 y 300 kg.");
-      return true;
-    }
+    if (!window.InsulogApp.confirmPlausibleWeight(peso)) return true;
 
     if (tipo === "am") pm = 0;
     if (tipo === "pm") am = 0;
@@ -534,7 +560,7 @@
     const data = state.snapshot();
     const nota = `SEGUIMIENTO APS
 ALERTA: HIPOGLICEMIA NIVEL 3 REFERIDA (requirió asistencia de otra persona).
-Promedios descriptivos sin excluir valores: Ayunas ${data.promAy} mg/dL | Pre-almuerzo ${data.promPre} mg/dL
+${evaluarHipoglicemiaADA() ? "" : "Glicemia del episodio: sin valor <70 mg/dL registrado.\n"}Promedios descriptivos sin excluir valores: Ayunas ${data.promAy} mg/dL | Pre-almuerzo ${data.promPre} mg/dL
 Promedio capilar global del registro: ${data.promedioGlobal} mg/dL
 Esquema actual: AM ${am} UI | PM ${pm} UI
 Tratamiento concomitante: ${data.tratamientoConcomitante}
@@ -572,6 +598,7 @@ Conducta complementaria: reevaluación clínica prioritaria, educación estructu
 
   actions.decorate("prepare-followup", (next) => (context) => {
     safetyState.revisionHipo = null;
+    safetyState.nivel3SinMedicion = false;
     safetyState.clasificacionHipo = "";
     limpiarRevisionNivel3();
     state.patch({
@@ -595,7 +622,7 @@ Conducta complementaria: reevaluación clínica prioritaria, educación estructu
     const eventoHipo = evaluarHipoglicemiaADA();
     safetyState.clasificacionHipo = eventoHipo?.nota || "";
 
-    if (!eventoHipo) {
+    if (!eventoHipo && !safetyState.nivel3SinMedicion) {
       safetyState.revisionHipo = null;
       ocultarRevisionHipoglicemia();
       const resultado = next(context);
@@ -610,7 +637,8 @@ Conducta complementaria: reevaluación clínica prioritaria, educación estructu
 
     if (!revisionValida) {
       safetyState.revisionHipo = null;
-      mostrarRevisionHipoglicemia(eventoHipo);
+      if (eventoHipo) mostrarRevisionHipoglicemia(eventoHipo);
+      else mostrarRevisionSinMedicion();
       return undefined;
     }
 
@@ -621,6 +649,7 @@ Conducta complementaria: reevaluación clínica prioritaria, educación estructu
       const resultado = manejarHipoglicemiaNivel3();
       if (document.getElementById("p5")?.classList.contains("active")) {
         safetyState.revisionHipo = null;
+        safetyState.nivel3SinMedicion = false;
       }
       return resultado;
     }

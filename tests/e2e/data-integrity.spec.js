@@ -170,3 +170,80 @@ test("en local sin destino de prueba nunca se usa la planilla de producción", a
   expect(status.configured).toBe(false);
   expect(status.automaticProductionEndpoint).toBe(false);
 });
+
+async function openFollowup(page, { weight = "70", url = "/" } = {}) {
+  await page.goto(url);
+  await page.locator('#p0 [data-action="navigate"]').click();
+  await page.locator('#p1 [data-action="navigate"][data-page="2"]').click();
+  await page.locator('#p2 [data-page="35"]').click();
+  await page.locator('[data-action="prepare-followup"]').click();
+  await page.locator("#peso-seguimiento").fill(weight);
+  await page.locator("#tipo-esquema").selectOption("pm");
+  await page.locator("#pm-actual").fill("20");
+}
+
+async function fillFasting(page, value) {
+  for (let index = 0; index < 3; index += 1) await page.locator("#tabla-seguimiento .ay").nth(index).fill(value);
+}
+
+for (const weight of ["7", "700"]) {
+  test(`un peso de ${weight} kg se rechaza sin recortarlo ni calcular`, async ({ page }) => {
+    await openFollowup(page, { weight });
+    await fillFasting(page, "160");
+    await expect(page.locator("#peso-seguimiento")).toHaveValue(weight);
+    let message = "";
+    page.once("dialog", (dialog) => { message = dialog.message(); return dialog.accept(); });
+    await page.locator("#ajustar-seguimiento-btn").click();
+    expect(message).toContain("entre 30 y 300 kg");
+    await expect(page.locator("#p4")).toHaveClass(/active/);
+  });
+}
+
+test("un peso poco habitual exige confirmación y permite continuar", async ({ page }) => {
+  await openFollowup(page, { weight: "36" });
+  await fillFasting(page, "160");
+  page.once("dialog", (dialog) => { expect(dialog.type()).toBe("confirm"); return dialog.dismiss(); });
+  await page.locator("#ajustar-seguimiento-btn").click();
+  await expect(page.locator("#p4")).toHaveClass(/active/);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#ajustar-seguimiento-btn").click();
+  await expect(page.locator("#p4")).not.toHaveClass(/active/);
+});
+
+for (const fasting of ["", "160"]) {
+  test(`hipoglicemia nivel 3 sin glicemia medida se registra (HGT: ${fasting || "ninguno"})`, async ({ page }) => {
+    const records = [];
+    await page.route("https://script.google.com/**", (route) => {
+      records.push(route.request().postDataJSON());
+      return route.fulfill({ status: 200, body: "{}" });
+    });
+    await openFollowup(page, { url: LOCAL_URL });
+    if (fasting) await fillFasting(page, fasting);
+    await page.locator("#hipo3-sin-medicion").click();
+    // Con la revisión abierta, el ajuste automático habitual no puede ejecutarse.
+    await page.locator("#ajustar-seguimiento-btn").click();
+    await expect(page.locator("#p4")).toHaveClass(/active/);
+    await page.locator("#hipo3-momento").selectOption("fasting");
+    await page.locator("#hipo3-causa").selectOption("none");
+    await page.locator("#hipo3-neuro").selectOption("no");
+    await page.locator("#hipo3-continuar").click();
+    await expect(page.locator("#p5")).toHaveClass(/active/);
+    await expect(page.locator("#nota-clinica")).toContainText("sin valor <70 mg/dL registrado");
+    await expect(page.locator("#nota-clinica")).toContainText("PM 16 UI");
+    await openDocumentStep(page);
+    await page.locator("#nombre-paciente").fill("Paciente ficticio");
+    await page.locator("#fecha-nacimiento-paciente").fill("1960-05-12");
+    await page.locator('#p6 [data-action="show-document"][data-document-type="seguimiento"]').click();
+    await expect.poll(() => records.length).toBe(1);
+    expect(records[0]).toMatchObject({ hypoglycemiaLevel3: true, hypoglycemia70: false, lowestGlucose: fasting ? 160 : null, finalPm: 16 });
+  });
+}
+
+test("descartar el nivel 3 sin medición vuelve al ajuste habitual", async ({ page }) => {
+  await openFollowup(page);
+  await fillFasting(page, "160");
+  await page.locator("#hipo3-sin-medicion").click();
+  await page.locator("#hipo-sin-ayuda").click();
+  await expect(page.locator("#p5")).toHaveClass(/active/);
+  await expect(page.locator("#nota-clinica")).not.toContainText("NIVEL 3");
+});

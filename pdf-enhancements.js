@@ -39,7 +39,10 @@
       "12,5 mg/día": "Empagliflozina 25 mg: ½ comprimido en la mañana, con o sin alimentos.",
       "25 mg/día": "Empagliflozina 25 mg: 1 comprimido en la mañana, con o sin alimentos."
     },
-    empaMet12_5_1000: { "12,5/1.000 mg/día": "Empagliflozina/metformina 12,5/1.000 mg: 1 comprimido con el desayuno." },
+    empaMet12_5_1000: {
+      "12,5/850 mg/día": "Empagliflozina/metformina 12,5/850 mg: 1 comprimido con el desayuno.",
+      "12,5/1.000 mg/día": "Empagliflozina/metformina 12,5/1.000 mg: 1 comprimido con el desayuno."
+    },
     vildaMet: {
       "50/500 mg": "Vildagliptina/metformina 50/500 mg: 1 comprimido con el desayuno y 1 comprimido con la cena.",
       "50/850 mg": "Vildagliptina/metformina 50/850 mg: 1 comprimido con el desayuno y 1 comprimido con la cena.",

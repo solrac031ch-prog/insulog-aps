@@ -53,7 +53,11 @@
 
     if (heading && focusHeading) {
       heading.setAttribute("tabindex", "-1");
-      requestAnimationFrame(() => heading.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        // Si ya se está escribiendo en la página nueva, no se le quita el cursor.
+        const active = document.activeElement;
+        if (!(target.contains(active) && active.matches("input, select, textarea"))) heading.focus({ preventScroll: true });
+      });
     }
 
     hasNavigated = true;

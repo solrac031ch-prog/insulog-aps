@@ -365,3 +365,8 @@ h2 {
     font-size: 10px;
   }
 }
+
+/* Con la revisión abierta, el acceso a nivel 3 sin medición sería redundante. */
+#alerta-hipoglicemia-ada:not(.is-hidden) + #hipo3-sin-medicion {
+  display: none;
+}

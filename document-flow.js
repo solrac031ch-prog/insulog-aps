@@ -78,7 +78,10 @@
   }
 
   function enfocarNombre() {
-    requestAnimationFrame(() => document.getElementById("nombre-paciente")?.focus());
+    requestAnimationFrame(() => {
+      // Si ya se está escribiendo en otro campo, no se le quita el cursor.
+      if (!document.activeElement?.matches("#p6 input")) document.getElementById("nombre-paciente")?.focus();
+    });
   }
 
   function prepararFrame() {

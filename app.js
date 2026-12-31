@@ -20,7 +20,7 @@
 
   function mostrarInicio() {
     show(byId("criterios"), true);
-    requestAnimationFrame(() => byId("hba1c-inicio")?.focus());
+    byId("hba1c-inicio")?.focus();
   }
 
   function toggleSeleccion(boton) {
@@ -55,6 +55,20 @@
     doseSafetyLevel: "", doseSafetyWarning: "", automaticEscalationBlocked: false, blocksAutomaticEscalation: false,
     acciones: "", explicacion: ""
   });
+
+  // Barrera de digitación (7 u 700 en vez de 70); no es un criterio clínico del motor.
+  let confirmedUnusualWeight = null;
+  function confirmPlausibleWeight(weight) {
+    if (!Number.isFinite(weight) || weight < 30 || weight > 300) {
+      alert("Ingrese un peso válido entre 30 y 300 kg.");
+      return false;
+    }
+    if (weight >= 40 && weight <= 200) return true;
+    if (confirmedUnusualWeight === weight) return true;
+    if (!window.confirm(`El peso ingresado es ${String(weight).replace(".", ",")} kg, un valor poco habitual. ¿Confirma que es correcto?`)) return false;
+    confirmedUnusualWeight = weight;
+    return true;
+  }
 
   function firstInvalidInitiationField() {
     return INITIATION_RANGES.find(({ id, min, max }) => {
@@ -181,10 +195,7 @@
     };
     const selectedSchemeText = schemeTextByValue[scheme] || data.textoEsquemaInicio || "NPH monodosis nocturna";
 
-    if (!Number.isFinite(peso) || peso <= 0 || peso > 300) {
-      alert("Ingrese un peso válido entre 1 y 300 kg.");
-      return undefined;
-    }
+    if (!confirmPlausibleWeight(peso)) return undefined;
     const criteriaForRecord = data.criteria || "Decisión clínica del profesional";
     if (!data.criteria) {
       state.patch({
@@ -250,10 +261,7 @@
     const tipo = byId("tipo-esquema")?.value;
     const targetA1c = parseFloat(byId("meta-hba1c-seguimiento")?.value || "7");
 
-    if (!Number.isFinite(peso) || peso <= 0 || peso > 300) {
-      alert("Ingrese un peso válido entre 1 y 300 kg.");
-      return undefined;
-    }
+    if (!confirmPlausibleWeight(peso)) return undefined;
 
     let am = parseInt(byId("am-actual")?.value, 10) || 0;
     let pm = parseInt(byId("pm-actual")?.value, 10) || 0;
@@ -355,6 +363,7 @@
 
   function finalizar() {
     if (!confirm("¿Desea finalizar el caso actual? Se borrarán los datos para un nuevo paciente.")) return false;
+    confirmedUnusualWeight = null;
     state.reset();
     all("input").forEach((input) => { if (input.type === "checkbox") input.checked = false; else input.value = ""; });
     all("select").forEach((select) => { select.selectedIndex = 0; });
@@ -377,7 +386,6 @@
     const target = event.target;
     if (target.matches(".glicemia")) target.value = target.value.replace(/[^0-9]/g, "").slice(0, 4);
     if (target.id === "am-actual" || target.id === "pm-actual") sanitizeNumericInput(target, 3, 150);
-    if (target.id === "peso-paciente" || target.id === "peso-seguimiento") { if (Number(target.value) > 300) target.value = "300"; }
   }
 
   actions.register("navigate", ({ element }) => go(Number(element?.dataset.page)));
@@ -396,6 +404,7 @@
   window.InsulogApp = Object.freeze({
     version: "2026.12.31-clinical-r7",
     clinicalVersion: "APS-NPH-2026.12.31-r7",
+    confirmPlausibleWeight,
     notes: Object.freeze({ render: renderNotaClinica }),
     inputs: Object.freeze({ handle: handleInput }),
     text: Object.freeze({ escapeHTML: notePresenter.escapeHTML })

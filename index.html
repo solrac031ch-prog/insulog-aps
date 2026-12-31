@@ -10,13 +10,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Insulog APS">
-  <link rel="manifest" href="./manifest.webmanifest?v=6f28a98613115def">
-  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/icon-32.png?v=6f28a98613115def">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/icon-180.png?v=6f28a98613115def">
-  <link rel="stylesheet" href="./styles.css?v=6f28a98613115def">
-  <link rel="stylesheet" href="./document-flow.css?v=6f28a98613115def">
-  <link rel="stylesheet" href="./aps-safety-2026.css?v=6f28a98613115def">
-  <link rel="stylesheet" href="./farmacia-popular.css?v=6f28a98613115def">
+  <link rel="manifest" href="./manifest.webmanifest?v=b5497cd9ca108080">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/icon-32.png?v=b5497cd9ca108080">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/icon-180.png?v=b5497cd9ca108080">
+  <link rel="stylesheet" href="./styles.css?v=b5497cd9ca108080">
+  <link rel="stylesheet" href="./document-flow.css?v=b5497cd9ca108080">
+  <link rel="stylesheet" href="./aps-safety-2026.css?v=b5497cd9ca108080">
+  <link rel="stylesheet" href="./farmacia-popular.css?v=b5497cd9ca108080">
   <title>Insulog APS | Insulinización en APS</title>
 </head>
 <body>
@@ -149,7 +149,7 @@
       <div class="form-grid form-grid-2 dosing-grid">
         <div class="field">
           <label for="peso-paciente">Peso del paciente (kg)</label>
-          <input type="number" inputmode="decimal" id="peso-paciente" placeholder="Ej: 70" min="1" max="300" step="0.1">
+          <input type="number" inputmode="decimal" id="peso-paciente" placeholder="Ej: 70" min="30" max="300" step="0.1">
         </div>
         <div class="field">
           <label for="esquema-inicio">Esquema de inicio</label>
@@ -233,7 +233,7 @@
         <div class="p4-header-grid">
           <div class="field">
             <label for="peso-seguimiento">Peso del paciente (kg)</label>
-            <input type="number" inputmode="decimal" id="peso-seguimiento" placeholder="Ej: 70" min="1" max="300" step="0.1">
+            <input type="number" inputmode="decimal" id="peso-seguimiento" placeholder="Ej: 70" min="30" max="300" step="0.1">
           </div>
           <div class="field">
             <label for="tipo-esquema">Tipo de esquema</label>
@@ -331,6 +331,8 @@
         </div>
       </div>
 
+      <button id="hipo3-sin-medicion" type="button" class="btn btn-narrow secondary-nav">REGISTRAR HIPOGLICEMIA NIVEL 3 SIN GLICEMIA MEDIDA</button>
+
       <div id="resumen-promedios" class="card compact-card is-hidden"></div>
       <button type="button" class="btn btn-narrow secondary-nav" data-action="navigate" data-page="35">VOLVER</button>
     </section>
@@ -407,26 +409,26 @@
       </div>
 
       <div class="pdf-preview-frame-shell no-print">
-        <iframe id="pdf-preview-frame" class="pdf-preview-frame" src="./pdf-preview.html?v=6f28a98613115def" title="Vista previa del documento del paciente" aria-busy="true"></iframe>
+        <iframe id="pdf-preview-frame" class="pdf-preview-frame" src="./pdf-preview.html?v=b5497cd9ca108080" title="Vista previa del documento del paciente" aria-busy="true"></iframe>
       </div>
     </section>
   </main>
 
   <div id="pdf" class="imprimible-container pdf-render-staging" aria-hidden="true"></div>
 
-  <script src="./app-runtime.js?v=6f28a98613115def"></script>
-  <script src="./clinical-engine.js?v=6f28a98613115def"></script>
-  <script src="./clinical-copy.js?v=6f28a98613115def"></script>
-  <script src="./note-presenter.js?v=6f28a98613115def"></script>
-  <script src="./app.js?v=6f28a98613115def"></script>
-  <script src="./safety-guard.js?v=6f28a98613115def"></script>
-  <script src="./patient-document.js?v=6f28a98613115def"></script>
-  <script src="./pdf-enhancements.js?v=6f28a98613115def"></script>
-  <script src="./aps-safety-2026.js?v=6f28a98613115def"></script>
-  <script src="./farmacia-popular.js?v=6f28a98613115def"></script>
-  <script src="./document-flow.js?v=6f28a98613115def"></script>
-  <script src="./app-shell.js?v=6f28a98613115def"></script>
-  <script src="./phase6b-professional-decision.js?v=6f28a98613115def"></script>
-  <script src="./phase6b-document-sync.js?v=6f28a98613115def"></script>
+  <script src="./app-runtime.js?v=b5497cd9ca108080"></script>
+  <script src="./clinical-engine.js?v=b5497cd9ca108080"></script>
+  <script src="./clinical-copy.js?v=b5497cd9ca108080"></script>
+  <script src="./note-presenter.js?v=b5497cd9ca108080"></script>
+  <script src="./app.js?v=b5497cd9ca108080"></script>
+  <script src="./safety-guard.js?v=b5497cd9ca108080"></script>
+  <script src="./patient-document.js?v=b5497cd9ca108080"></script>
+  <script src="./pdf-enhancements.js?v=b5497cd9ca108080"></script>
+  <script src="./aps-safety-2026.js?v=b5497cd9ca108080"></script>
+  <script src="./farmacia-popular.js?v=b5497cd9ca108080"></script>
+  <script src="./document-flow.js?v=b5497cd9ca108080"></script>
+  <script src="./app-shell.js?v=b5497cd9ca108080"></script>
+  <script src="./phase6b-professional-decision.js?v=b5497cd9ca108080"></script>
+  <script src="./phase6b-document-sync.js?v=b5497cd9ca108080"></script>
 </body>
 </html>
